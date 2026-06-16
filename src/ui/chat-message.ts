@@ -239,9 +239,12 @@ export class ChatMessageRenderer {
     if (!thinkEl || !thinkBody) return;
     thinkEl.style.display = '';
     thinkBody.textContent = thinking;
-    // Auto-open while thinking, collapse when done
-    thinkBody.toggleClass('open', inThink);
-    thinkEl.querySelector('.llm-think-chevron')?.toggleClass('open', inThink);
+    if (inThink) {
+      // Open while actively generating thinking — keep open afterwards too
+      thinkBody.addClass('open');
+      thinkEl.querySelector('.llm-think-chevron')?.addClass('open');
+    }
+    // When inThink=false (thinking finished): leave state as-is so user keeps reading
   }
 
   static render(
