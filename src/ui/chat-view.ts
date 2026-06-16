@@ -83,6 +83,16 @@ export class ChatView extends ItemView {
 
     const headerRight = header.createEl('div', { cls: 'llm-header-right' });
 
+    // Context usage indicator (header, left of budget btn)
+    const ctxWrap = headerRight.createEl('div', { cls: 'llm-ctx-wrap' });
+    const ctxBarOuter = ctxWrap.createEl('div', { cls: 'llm-ctx-bar' });
+    ctxBarOuter.createEl('div', { cls: 'llm-ctx-bar-fill' });
+    this.tokenCountEl = ctxWrap.createEl('div', {
+      cls: 'llm-token-count',
+      attr: { title: 'Tahmini bağlam token kullanımı' },
+    });
+    this.streamingStatEl = headerRight.createEl('div', { cls: 'llm-streaming-stat' });
+
     // Thinking budget button
     const budgetBtn = headerRight.createEl('button', {
       cls: 'llm-budget-btn',
@@ -175,14 +185,6 @@ export class ChatView extends ItemView {
 
     const inputFooter = inputWrap.createEl('div', { cls: 'llm-input-footer' });
 
-    const footerLeft = inputFooter.createEl('div', { cls: 'llm-footer-left' });
-
-    // Context usage indicator: progress bar + label
-    const ctxWrap = footerLeft.createEl('div', { cls: 'llm-ctx-wrap' });
-    const ctxBarOuter = ctxWrap.createEl('div', { cls: 'llm-ctx-bar' });
-    ctxBarOuter.createEl('div', { cls: 'llm-ctx-bar-fill' });
-    this.tokenCountEl = ctxWrap.createEl('div', { cls: 'llm-token-count', attr: { title: 'Tahmini bağlam token kullanımı' } });
-    this.streamingStatEl = footerLeft.createEl('div', { cls: 'llm-streaming-stat' });
     this.updateTokenCount();
 
     const btnRow = inputFooter.createEl('div', { cls: 'llm-input-btns' });

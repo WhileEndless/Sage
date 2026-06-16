@@ -805,27 +805,22 @@
   padding: 0 2px;
 }
 
-.llm-footer-left {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: 1;
-  min-width: 0;
-}
+/* (.llm-footer-left removed — context indicator moved to header) */
 
-/* Context usage: pill-shaped bar with text overlaid */
+/* Context usage — compact pill in the header */
 .llm-ctx-wrap {
   position: relative;
   display: flex;
   align-items: center;
-  flex: 1;
   min-width: 0;
-  max-width: 260px;
+  width: 130px;
   height: 22px;
   background: var(--background-modifier-border);
+  border: 1px solid var(--background-modifier-border);
   border-radius: 11px;
   overflow: hidden;
   cursor: help;
+  flex-shrink: 0;
 }
 .llm-ctx-bar {
   position: absolute;
@@ -835,38 +830,34 @@
 .llm-ctx-bar-fill {
   height: 100%;
   width: 0%;
-  background: var(--llm-accent-dim, rgba(99, 102, 241, 0.18));
+  background: var(--llm-accent-dim, rgba(99, 102, 241, 0.22));
   transition: width 0.3s ease, background-color 0.2s ease;
 }
-.llm-ctx-bar-fill[data-level="warn"] { background: rgba(217, 119, 6, 0.22); }
-.llm-ctx-bar-fill[data-level="crit"] { background: rgba(239, 68, 68, 0.25); }
+.llm-ctx-bar-fill[data-level="warn"] { background: rgba(217, 119, 6, 0.28); }
+.llm-ctx-bar-fill[data-level="crit"] { background: rgba(239, 68, 68, 0.32); }
 
 .llm-token-count {
   position: relative;
   z-index: 1;
   width: 100%;
-  padding: 0 11px;
-  font-size: 0.74em;
+  padding: 0 9px;
+  font-size: 0.7em;
   font-weight: 500;
   color: var(--text-normal);
   user-select: none;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.01em;
   line-height: 22px;
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
 }
 .llm-ctx-label {
   color: var(--text-faint);
   font-weight: 400;
-}
-.llm-ctx-sep {
-  color: var(--text-faint);
-  opacity: 0.5;
+  /* Hide the "Context" word in narrow contexts — keep just numbers */
+  display: none;
 }
 .llm-ctx-pct {
   margin-left: auto;
@@ -874,16 +865,18 @@
   font-weight: 600;
 }
 .llm-token-count.llm-ctx-warn .llm-ctx-pct { color: var(--color-yellow, #d97706); }
-.llm-token-count.llm-ctx-crit .llm-ctx-pct,
 .llm-token-count.llm-ctx-crit               { color: var(--text-error); }
+.llm-token-count.llm-ctx-crit .llm-ctx-pct  { color: var(--text-error); }
 
 .llm-streaming-stat {
-  font-size: 0.67em;
+  font-size: 0.7em;
   color: var(--llm-accent);
   font-variant-numeric: tabular-nums;
-  opacity: 0.8;
-  min-width: 4em;
+  opacity: 0.85;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
+.llm-streaming-stat:empty { display: none; }
 
 .llm-input-btns {
   display: flex;
