@@ -1,6 +1,6 @@
-import { ItemView, WorkspaceLeaf, MarkdownView, MarkdownRenderer, Notice, Component } from 'obsidian';
+import { ItemView, WorkspaceLeaf, MarkdownView, MarkdownRenderer, Notice, Component, setIcon } from 'obsidian';
 import type { App } from 'obsidian';
-import type { ChatMessage, ContentPart, LLMAssistantSettings } from '../types';
+import type { ChatMessage, ContentPart, TextPart, LLMAssistantSettings } from '../types';
 import { t } from '../i18n';
 import { ContextBar } from './context-bar';
 import { ChatMessageRenderer, parseThinkingContent } from './chat-message';
@@ -38,7 +38,7 @@ export class ChatView extends ItemView {
   private stopBtn!: HTMLButtonElement;
   private contextBar!: ContextBar;
   private tokenCountEl!: HTMLElement;
-  private threadPopover: HTMLElement | null = null;
+  private threadPanelEl: HTMLElement | null = null;
   private headerThreadLabel!: HTMLElement;
 
   private abortController: AbortController | null = null;
@@ -63,43 +63,71 @@ export class ChatView extends ItemView {
     root.empty();
     root.addClass('llm-chat-root');
 
-    // ── Header ──────────────────────────────────────────────
+    // ── Thread panel (overlay, before header in DOM so z-index works) ────
+    const threadPanel = root.createEl('div', { cls: 'llm-thread-panel' });
+    this.threadPanelEl = threadPanel;
+
+    // ── Header ────────────────────────────────────────────────────────────
     const header = root.createEl('div', { cls: 'llm-header' });
 
-    const cbContainer = header.createEl('div', { cls: 'llm-header-context' });
+    const headerLeft = header.createEl('div', { cls: 'llm-header-left' });
+    const cbContainer = headerLeft.createEl('div');
     this.contextBar = new ContextBar(cbContainer);
 
-    const headerActions = header.createEl('div', { cls: 'llm-header-actions' });
+    const headerRight = header.createEl('div', { cls: 'llm-header-right' });
 
-    // Thread name label (clickable → popover)
-    this.headerThreadLabel = headerActions.createEl('button', {
-      cls: 'llm-thread-label',
+    // Thread selector button
+    const threadBtn = headerRight.createEl('button', {
+      cls: 'llm-thread-btn',
       attr: { title: 'Sohbet geçmişi' },
     });
+    const threadBtnIconEl = threadBtn.createEl('span', { cls: 'llm-thread-btn-icon' });
+    setIcon(threadBtnIconEl, 'messages-square');
+    this.headerThreadLabel = threadBtn.createEl('span', { cls: 'llm-thread-btn-label' });
+    const threadBtnChevron = threadBtn.createEl('span', { cls: 'llm-thread-btn-chevron' });
+    setIcon(threadBtnChevron, 'chevron-down');
     this.updateThreadLabel();
-    this.headerThreadLabel.addEventListener('click', (e) => this.toggleThreadPopover(e));
+    threadBtn.addEventListener('click', () => {
+      const isOpen = this.threadPanelEl?.hasClass('open');
+      if (isOpen) {
+        this.closeThreadPanel();
+        threadBtnChevron.removeClass('open');
+      } else {
+        this.buildThreadPanel(threadPanel);
+        this.threadPanelEl?.addClass('open');
+        threadBtnChevron.addClass('open');
+      }
+    });
 
-    // New thread button
-    const newBtn = headerActions.createEl('button', { text: '+', cls: 'llm-btn-icon', attr: { title: 'Yeni sohbet' } });
+    // New conversation button
+    const newBtn = headerRight.createEl('button', {
+      cls: 'llm-btn-ghost',
+      attr: { title: 'Yeni sohbet' },
+    });
+    setIcon(newBtn, 'square-pen');
     newBtn.addEventListener('click', () => {
       this.deps.memory.createThread();
       this.updateThreadLabel();
       this.renderMessages();
+      if (this.threadPanelEl?.hasClass('open')) {
+        this.buildThreadPanel(this.threadPanelEl);
+      }
     });
 
-    // ── Messages ────────────────────────────────────────────
+    // ── Messages ──────────────────────────────────────────────────────────
     this.messageContainer = root.createEl('div', { cls: 'llm-messages' });
 
-    // ── Bottom bar ──────────────────────────────────────────
+    // ── Bottom bar ────────────────────────────────────────────────────────
     const bottom = root.createEl('div', { cls: 'llm-bottom' });
 
     const toggleBar = bottom.createEl('div', { cls: 'llm-toggle-bar' });
     this.buildToggleBar(toggleBar);
 
     const inputWrap = bottom.createEl('div', { cls: 'llm-input-wrap' });
+
     this.inputEl = inputWrap.createEl('textarea', {
       cls: 'llm-input',
-      attr: { placeholder: 'Mesajını yaz… (Enter: gönder, Shift+Enter: yeni satır)', rows: '3' },
+      attr: { placeholder: 'Mesajını yaz… (Enter: gönder, Shift+Enter: yeni satır)', rows: '2' },
     });
     this.inputEl.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey) {
@@ -107,113 +135,180 @@ export class ChatView extends ItemView {
         this.handleSend();
       }
     });
-    this.inputEl.addEventListener('input', () => this.updateTokenCount());
+    this.inputEl.addEventListener('input', () => {
+      this.inputEl.style.height = 'auto';
+      this.inputEl.style.height = `${Math.min(this.inputEl.scrollHeight, 180)}px`;
+      this.updateTokenCount();
+    });
 
-    this.tokenCountEl = inputWrap.createEl('div', { cls: 'llm-token-count' });
+    const inputFooter = inputWrap.createEl('div', { cls: 'llm-input-footer' });
+    this.tokenCountEl = inputFooter.createEl('div', { cls: 'llm-token-count' });
     this.updateTokenCount();
 
-    const btnRow = inputWrap.createEl('div', { cls: 'llm-input-btns' });
-    this.sendBtn = btnRow.createEl('button', { text: t('send'), cls: 'llm-btn-primary' });
+    const btnRow = inputFooter.createEl('div', { cls: 'llm-input-btns' });
+
+    this.sendBtn = btnRow.createEl('button', { cls: 'llm-send-btn', attr: { title: 'Gönder (Enter)' } });
+    const sendIconEl = this.sendBtn.createEl('span');
+    setIcon(sendIconEl, 'send');
+    this.sendBtn.createEl('span', { text: 'Gönder' });
     this.sendBtn.addEventListener('click', () => this.handleSend());
-    this.stopBtn = btnRow.createEl('button', { text: t('stop'), cls: 'llm-btn-secondary' });
+
+    this.stopBtn = btnRow.createEl('button', { cls: 'llm-stop-btn', attr: { title: 'Durdur' } });
+    const stopIconEl = this.stopBtn.createEl('span');
+    setIcon(stopIconEl, 'square');
+    this.stopBtn.createEl('span', { text: 'Durdur' });
     this.stopBtn.style.display = 'none';
     this.stopBtn.addEventListener('click', () => this.stopStreaming());
-
-    // close popover when clicking elsewhere
-    document.addEventListener('click', this.closePopover);
 
     this.registerEvent(this.app.workspace.on('active-leaf-change', () => this.updateContextBar()));
     this.registerEvent(this.app.workspace.on('editor-change', () => this.updateContextBar()));
     this.updateContextBar();
 
-    // Render messages after all elements are ready
     this.renderMessages();
   }
 
   private buildToggleBar(container: HTMLElement): void {
-    const makeToggle = (label: string, initial: boolean, onChange: (v: boolean) => void) => {
-      const btn = container.createEl('button', { text: label, cls: 'llm-toggle-btn' });
+    const makeToggle = (
+      icon: string,
+      label: string,
+      initial: boolean,
+      onChange: (v: boolean) => void,
+    ) => {
+      const btn = container.createEl('button', { cls: 'llm-toggle-btn' });
       if (initial) btn.addClass('llm-toggle-active');
+      const iconEl = btn.createEl('span');
+      setIcon(iconEl, icon);
+      btn.createEl('span', { text: label });
       btn.addEventListener('click', () => {
         const active = btn.hasClass('llm-toggle-active');
         btn.toggleClass('llm-toggle-active', !active);
         onChange(!active);
       });
     };
-    makeToggle('Not', false, v => { this.includeActiveNote = v; });
-    makeToggle('Arama', true, v => { this.useRag = v; });
-    makeToggle('Görsel', false, v => { this.includeVision = v; });
+    makeToggle('file-text', 'Not',    false, v => { this.includeActiveNote = v; });
+    makeToggle('search',    'Arama',  true,  v => { this.useRag = v; });
+    makeToggle('image',     'Görsel', false, v => { this.includeVision = v; });
   }
 
-  // ── Thread popover ─────────────────────────────────────
-  private updateThreadLabel(): void {
-    const name = this.deps.memory.getActiveThread().name;
-    const truncated = name.length > 24 ? name.slice(0, 22) + '…' : name;
-    this.headerThreadLabel.textContent = truncated;
-  }
+  // ── Thread panel ───────────────────────────────────────────────────────
 
-  private toggleThreadPopover(e: MouseEvent): void {
-    e.stopPropagation();
-    if (this.threadPopover) {
-      this.closePopover();
-      return;
-    }
-    const popover = document.body.createEl('div', { cls: 'llm-thread-popover' });
-    this.threadPopover = popover;
+  private buildThreadPanel(panel: HTMLElement): void {
+    panel.empty();
 
+    const panelHeader = panel.createEl('div', { cls: 'llm-thread-panel-header' });
+    panelHeader.createEl('span', { text: 'Sohbetler', cls: 'llm-thread-panel-title' });
+    const closeBtn = panelHeader.createEl('button', { cls: 'llm-btn-ghost', attr: { title: 'Kapat' } });
+    setIcon(closeBtn, 'x');
+    closeBtn.addEventListener('click', () => this.closeThreadPanel());
+
+    const list = panel.createEl('div', { cls: 'llm-thread-list' });
     const threads = this.deps.memory.getAllThreads();
     const activeId = this.deps.memory.getActiveThreadId();
 
-    for (const thread of threads) {
-      const item = popover.createEl('div', {
-        cls: `llm-popover-item${thread.id === activeId ? ' llm-popover-item-active' : ''}`,
+    // Newest first
+    const sorted = [...threads].sort((a, b) => b.updatedAt - a.updatedAt);
+
+    for (const thread of sorted) {
+      const item = list.createEl('div', { cls: 'llm-thread-item' });
+      if (thread.id === activeId) item.addClass('active');
+
+      const main = item.createEl('div', { cls: 'llm-thread-item-main' });
+      main.createEl('div', { text: thread.name, cls: 'llm-thread-item-name' });
+
+      const row = main.createEl('div', { cls: 'llm-thread-item-row' });
+
+      // Last non-system message as preview
+      const lastMsg = [...thread.messages].reverse().find(m => m.role === 'user' || m.role === 'assistant');
+      if (lastMsg) {
+        const rawPreview =
+          typeof lastMsg.content === 'string'
+            ? lastMsg.content
+            : ((lastMsg.content as ContentPart[]).find(p => p.type === 'text') as TextPart | undefined)?.text ?? '';
+        const preview = rawPreview.slice(0, 55);
+        if (preview) {
+          row.createEl('div', {
+            text: preview + (rawPreview.length > 55 ? '…' : ''),
+            cls: 'llm-thread-item-preview',
+          });
+        }
+      }
+
+      row.createEl('div', {
+        text: this.formatThreadTime(new Date(thread.updatedAt)),
+        cls: 'llm-thread-item-time',
       });
-      const nameEl = item.createEl('span', { text: thread.name, cls: 'llm-popover-name' });
-      nameEl.addEventListener('click', (ev) => {
-        ev.stopPropagation();
+
+      main.addEventListener('click', () => {
         this.deps.memory.setActiveThread(thread.id);
         this.updateThreadLabel();
         this.renderMessages();
-        this.closePopover();
+        this.closeThreadPanel();
       });
 
       if (threads.length > 1) {
-        const del = item.createEl('button', { text: '×', cls: 'llm-popover-del', attr: { title: 'Sil' } });
-        del.addEventListener('click', (ev) => {
-          ev.stopPropagation();
+        const del = item.createEl('button', {
+          cls: 'llm-thread-item-del',
+          attr: { title: 'Sil' },
+        });
+        setIcon(del, 'trash-2');
+        del.addEventListener('click', (e) => {
+          e.stopPropagation();
           this.deps.memory.deleteThread(thread.id);
           this.updateThreadLabel();
           this.renderMessages();
-          popover.remove();
-          this.threadPopover = null;
-          this.toggleThreadPopover(e);
+          this.buildThreadPanel(panel);
         });
       }
     }
 
-    // Position below the label button
-    const rect = this.headerThreadLabel.getBoundingClientRect();
-    popover.style.top = `${rect.bottom + 4}px`;
-    popover.style.right = `${document.body.clientWidth - rect.right}px`;
+    // New thread button at bottom
+    const newBtn = list.createEl('button', { cls: 'llm-thread-new-btn' });
+    const newIconEl = newBtn.createEl('span');
+    setIcon(newIconEl, 'plus');
+    newBtn.createEl('span', { text: 'Yeni sohbet' });
+    newBtn.addEventListener('click', () => {
+      this.deps.memory.createThread();
+      this.updateThreadLabel();
+      this.renderMessages();
+      this.buildThreadPanel(panel);
+      this.closeThreadPanel();
+    });
   }
 
-  private closePopover = () => {
-    if (this.threadPopover) {
-      this.threadPopover.remove();
-      this.threadPopover = null;
-    }
-  };
+  private closeThreadPanel(): void {
+    this.threadPanelEl?.removeClass('open');
+    // Also reset chevron
+    const chevron = this.containerEl.querySelector('.llm-thread-btn-chevron');
+    chevron?.removeClass('open');
+  }
 
-  // ── Messages ───────────────────────────────────────────
+  private updateThreadLabel(): void {
+    const name = this.deps.memory.getActiveThread().name;
+    const truncated = name.length > 22 ? name.slice(0, 20) + '…' : name;
+    this.headerThreadLabel.textContent = truncated;
+  }
+
+  private formatThreadTime(date: Date): string {
+    const now = new Date();
+    const isToday = date.toDateString() === now.toDateString();
+    const yesterday = new Date(now.getTime() - 86_400_000);
+    const isYesterday = date.toDateString() === yesterday.toDateString();
+    if (isToday) return date.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    if (isYesterday) return 'Dün';
+    return date.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
+  }
+
+  // ── Messages ───────────────────────────────────────────────────────────
+
   private renderMessages(): void {
     this.messageContainer.empty();
     const thread = this.deps.memory.getActiveThread();
 
     if (thread.messages.filter(m => m.role !== 'system').length === 0) {
-      this.messageContainer.createEl('div', {
-        cls: 'llm-empty-state',
-        text: 'Merhaba! Sana nasıl yardımcı olabilirim?',
-      });
+      const emptyEl = this.messageContainer.createEl('div', { cls: 'llm-empty-state' });
+      const iconEl = emptyEl.createEl('div', { cls: 'llm-empty-icon' });
+      setIcon(iconEl, 'bot');
+      emptyEl.createEl('div', { text: 'Merhaba! Sana nasıl yardımcı olabilirim?', cls: 'llm-empty-text' });
       this.updateTokenCount();
       return;
     }
@@ -243,9 +338,9 @@ export class ChatView extends ItemView {
       .reduce((acc, m) => {
         if (typeof m.content === 'string') return acc + m.content.length;
         if (Array.isArray(m.content)) {
-          return acc + (m.content as import('../types').ContentPart[])
+          return acc + (m.content as ContentPart[])
             .filter(p => p.type === 'text')
-            .reduce((s, p) => s + ((p as { type: 'text'; text: string }).text?.length ?? 0), 0);
+            .reduce((s, p) => s + ((p as TextPart).text?.length ?? 0), 0);
         }
         return acc;
       }, 0);
@@ -262,7 +357,8 @@ export class ChatView extends ItemView {
     this.tokenCountEl.className = `llm-token-count ${colorClass}`;
   }
 
-  // ── Send ───────────────────────────────────────────────
+  // ── Send ───────────────────────────────────────────────────────────────
+
   private async handleSend(): Promise<void> {
     const text = this.inputEl.value.trim();
     if (!text) return;
@@ -270,8 +366,8 @@ export class ChatView extends ItemView {
     if (!this.deps.settings.chatModel) { new Notice(t('noModelSelected')); return; }
 
     this.inputEl.value = '';
+    this.inputEl.style.height = '';
     this.updateTokenCount();
-    // remove empty state if present
     this.messageContainer.querySelector('.llm-empty-state')?.remove();
 
     const contentParts: ContentPart[] = [{ type: 'text', text }];
@@ -336,9 +432,10 @@ export class ChatView extends ItemView {
     if (this.useRag && settings.ragEnabled) {
       const thread = memory.getActiveThread();
       const lastUserMsg = [...thread.messages].reverse().find(m => m.role === 'user');
-      const queryText = typeof lastUserMsg?.content === 'string'
-        ? lastUserMsg.content
-        : (lastUserMsg?.content as ContentPart[])?.find(p => p.type === 'text')?.['text' as keyof ContentPart] as string ?? '';
+      const queryText =
+        typeof lastUserMsg?.content === 'string'
+          ? lastUserMsg.content
+          : ((lastUserMsg?.content as ContentPart[])?.find(p => p.type === 'text') as TextPart | undefined)?.text ?? '';
 
       if (queryText) {
         const chunks = await vectorStore.getChunksWithEmbeddings();
@@ -364,9 +461,9 @@ export class ChatView extends ItemView {
       settings.maxTokens * 2,
     );
 
-    // Loading indicator (removed once first token arrives)
-    const loadingEl = this.messageContainer.createEl('div', { cls: 'llm-loading-dots' });
-    loadingEl.createEl('span'); loadingEl.createEl('span'); loadingEl.createEl('span');
+    // Loading indicator (scan beam)
+    const loadingEl = this.messageContainer.createEl('div', { cls: 'llm-loading' });
+    loadingEl.createEl('div', { cls: 'llm-loading-beam' });
     this.scrollToBottom();
 
     const { el: msgEl, thinkEl, thinkBody, bubble } =
@@ -420,6 +517,9 @@ export class ChatView extends ItemView {
     const { thinking: finalThink, response: finalResponse } = parseThinkingContent(accRaw);
     const finalContent = finalThink !== null ? finalResponse : accRaw;
 
+    // Remove streaming state
+    msgEl.removeClass('llm-is-streaming');
+
     if (finalContent) {
       bubble.removeClass('llm-streaming');
       bubble.empty();
@@ -433,7 +533,6 @@ export class ChatView extends ItemView {
       ChatMessageRenderer.updateThinking(thinkEl, thinkBody, finalThink, false);
     }
 
-    // ── Save assistant message WITH tool_calls (critical for LLM history) ──
     const toolCallsForMsg: import('../types').ToolCall[] = [...pendingToolCalls.entries()].map(([id, tc]) => ({
       id,
       type: 'function' as const,
@@ -450,7 +549,6 @@ export class ChatView extends ItemView {
     };
     await memory.addMessage({ ...assistantMsg });
 
-    // ── Execute tool calls, update DOM blocks ──
     if (pendingToolCalls.size > 0) {
       for (const [id, tc] of pendingToolCalls) {
         const toolBlockEl = ChatMessageRenderer.renderToolBlock(
@@ -485,12 +583,16 @@ export class ChatView extends ItemView {
     this.abortController = null;
     this.sendBtn.style.display = '';
     this.stopBtn.style.display = 'none';
+    // Remove streaming class from any leftover streaming messages
+    this.messageContainer.querySelectorAll('.llm-is-streaming').forEach(el => {
+      el.removeClass('llm-is-streaming');
+      el.querySelector('.llm-bubble')?.removeClass('llm-streaming');
+    });
   }
 
   async onClose(): Promise<void> {
     this.stopStreaming();
-    this.closePopover();
-    document.removeEventListener('click', this.closePopover);
+    this.closeThreadPanel();
     this.component.unload();
   }
 

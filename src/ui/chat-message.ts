@@ -1,38 +1,62 @@
-import { MarkdownRenderer, type App, type Component } from 'obsidian';
-import type { ChatMessage } from '../types';
+import { MarkdownRenderer, setIcon, type App, type Component } from 'obsidian';
+import type { ChatMessage, ContentPart } from '../types';
 import { t } from '../i18n';
 
-const TOOL_META: Record<string, { icon: string; label: string }> = {
-  read_note:          { icon: '📄', label: 'Not oku' },
-  read_image:         { icon: '🖼', label: 'Görsel oku' },
-  write_note:         { icon: '✏️', label: 'Not yaz' },
-  create_note:        { icon: '📝', label: 'Not oluştur' },
-  append_note:        { icon: '➕', label: 'Nota ekle' },
-  delete_note:        { icon: '🗑', label: 'Not sil' },
-  move_note:          { icon: '↕️', label: 'Not taşı' },
-  create_folder:      { icon: '📁', label: 'Klasör oluştur' },
-  rename_folder:      { icon: '🏷', label: 'Klasör yeniden adlandır' },
-  delete_folder:      { icon: '🗑', label: 'Klasör sil' },
-  list_folder:        { icon: '📂', label: 'Klasör listele' },
-  search_vault:       { icon: '🔍', label: "Vault'ta ara" },
-  get_active_note:    { icon: '📌', label: 'Aktif not' },
-  get_note_metadata:  { icon: 'ℹ️', label: 'Not meta' },
-  insert_at_cursor:   { icon: '🖊', label: 'İmlece ekle' },
-  replace_selection:  { icon: '🔄', label: 'Seçimi değiştir' },
-  fetch_url:          { icon: '🌐', label: 'URL getir' },
-  save_memory:        { icon: '🧠', label: 'Hafızaya kaydet' },
-  recall_memory:      { icon: '🧠', label: 'Hafızadan al' },
-  forget_memory:      { icon: '🗑', label: 'Hafızadan sil' },
-  grant_permission:   { icon: '🔑', label: 'İzin ver' },
-  get_style_profile:  { icon: '📊', label: 'Stil profili' },
+const TOOL_ICONS: Record<string, string> = {
+  read_note:         'file-text',
+  read_image:        'image',
+  write_note:        'pencil',
+  create_note:       'file-plus',
+  append_note:       'plus-circle',
+  delete_note:       'file-x',
+  move_note:         'move',
+  create_folder:     'folder-plus',
+  rename_folder:     'edit-3',
+  delete_folder:     'folder-minus',
+  list_folder:       'folder-open',
+  search_vault:      'search',
+  get_active_note:   'pin',
+  get_note_metadata: 'info',
+  insert_at_cursor:  'type',
+  replace_selection: 'refresh-cw',
+  fetch_url:         'globe',
+  save_memory:       'brain',
+  recall_memory:     'brain',
+  forget_memory:     'eraser',
+  grant_permission:  'key',
+  get_style_profile: 'bar-chart-2',
 };
 
-function toolMeta(name: string): { icon: string; label: string } {
-  return TOOL_META[name] ?? { icon: '⚙️', label: name };
-}
+const TOOL_LABELS: Record<string, string> = {
+  read_note:         'Not oku',
+  read_image:        'Görsel oku',
+  write_note:        'Not yaz',
+  create_note:       'Not oluştur',
+  append_note:       'Nota ekle',
+  delete_note:       'Not sil',
+  move_note:         'Not taşı',
+  create_folder:     'Klasör oluştur',
+  rename_folder:     'Klasörü yeniden adlandır',
+  delete_folder:     'Klasör sil',
+  list_folder:       'Klasör listele',
+  search_vault:      "Vault'ta ara",
+  get_active_note:   'Aktif not',
+  get_note_metadata: 'Not meta',
+  insert_at_cursor:  'İmlece ekle',
+  replace_selection: 'Seçimi değiştir',
+  fetch_url:         'URL getir',
+  save_memory:       'Hafızaya kaydet',
+  recall_memory:     'Hafızadan al',
+  forget_memory:     'Hafızadan sil',
+  grant_permission:  'İzin ver',
+  get_style_profile: 'Stil profili',
+};
+
+function toolIcon(name: string): string  { return TOOL_ICONS[name] ?? 'settings'; }
+function toolLabel(name: string): string { return TOOL_LABELS[name] ?? name; }
 
 function briefSummary(content: string): string {
-  const first = content.split('\n')[0].slice(0, 80);
+  const first = content.split('\n')[0].slice(0, 72);
   return first.length < content.length ? first + '…' : first;
 }
 
@@ -62,19 +86,32 @@ function prettyArgs(argsJson: string): string {
 }
 
 export class ChatMessageRenderer {
-  /** Render a tool call block — loading state when result is null */
-  static renderToolBlock(container: HTMLElement, name: string, argsJson: string, result: string | null): HTMLElement {
-    const meta = toolMeta(name);
+  static renderToolBlock(
+    container: HTMLElement,
+    name: string,
+    argsJson: string,
+    result: string | null,
+  ): HTMLElement {
     const block = container.createEl('div', { cls: 'llm-tool-block' });
+    if (result === null) block.addClass('llm-tool-loading');
+    else block.addClass('llm-tool-done');
 
     const header = block.createEl('div', { cls: 'llm-tool-header' });
-    header.createEl('span', { text: meta.icon, cls: 'llm-tool-icon' });
-    header.createEl('span', { text: meta.label, cls: 'llm-tool-name' });
+
+    // Status dot
+    header.createEl('span', { cls: 'llm-tool-status' });
+
+    // Icon
+    const iconEl = header.createEl('span', { cls: 'llm-tool-icon' });
+    setIcon(iconEl, toolIcon(name));
+
+    header.createEl('span', { text: toolLabel(name), cls: 'llm-tool-name' });
 
     const summaryEl = header.createEl('span', { cls: 'llm-tool-summary' });
-    summaryEl.textContent = result ? briefSummary(result) : '…';
+    summaryEl.textContent = result ? briefSummary(result) : '';
 
-    const chevron = header.createEl('span', { text: '›', cls: 'llm-tool-chevron' });
+    const chevronEl = header.createEl('span', { cls: 'llm-tool-chevron' });
+    setIcon(chevronEl, 'chevron-right');
 
     const body = block.createEl('div', { cls: 'llm-tool-body' });
 
@@ -86,10 +123,9 @@ export class ChatMessageRenderer {
 
     const resultLabel = body.createEl('div', { text: 'Sonuç', cls: 'llm-tool-section-label' });
     const resultPre = body.createEl('pre', { cls: 'llm-tool-section-pre' });
-    resultPre.textContent = result ?? '⟳ çalışıyor…';
+    resultPre.textContent = result ?? '';
 
-    if (!result) {
-      block.addClass('llm-tool-loading');
+    if (result === null) {
       resultLabel.style.display = 'none';
       resultPre.style.display = 'none';
     }
@@ -97,22 +133,22 @@ export class ChatMessageRenderer {
     header.addEventListener('click', () => {
       const isOpen = body.hasClass('open');
       body.toggleClass('open', !isOpen);
-      chevron.toggleClass('open', !isOpen);
+      chevronEl.toggleClass('open', !isOpen);
     });
 
     return block;
   }
 
-  /** Update an existing tool block with the actual result */
   static updateToolBlock(block: HTMLElement, result: string): void {
     block.removeClass('llm-tool-loading');
+    block.addClass('llm-tool-done');
+
     const summaryEl = block.querySelector('.llm-tool-summary') as HTMLElement | null;
     if (summaryEl) summaryEl.textContent = briefSummary(result);
 
     const body = block.querySelector('.llm-tool-body') as HTMLElement | null;
     if (!body) return;
 
-    // Show result sections
     const labels = body.querySelectorAll('.llm-tool-section-label');
     const pres = body.querySelectorAll('.llm-tool-section-pre');
     labels.forEach(l => (l as HTMLElement).style.removeProperty('display'));
@@ -122,14 +158,16 @@ export class ChatMessageRenderer {
     });
   }
 
-  /** Create a streaming assistant container with optional thinking block */
-  static createAssistantContainer(container: HTMLElement, showThinking: boolean): {
+  static createAssistantContainer(
+    container: HTMLElement,
+    showThinking: boolean,
+  ): {
     el: HTMLElement;
     thinkEl: HTMLElement | null;
     thinkBody: HTMLElement | null;
     bubble: HTMLElement;
   } {
-    const el = container.createEl('div', { cls: 'llm-message llm-message-assistant' });
+    const el = container.createEl('div', { cls: 'llm-message llm-message-assistant llm-is-streaming' });
 
     let thinkEl: HTMLElement | null = null;
     let thinkBody: HTMLElement | null = null;
@@ -137,11 +175,13 @@ export class ChatMessageRenderer {
     if (showThinking) {
       thinkEl = el.createEl('div', { cls: 'llm-think-block' });
       const thinkHeader = thinkEl.createEl('div', { cls: 'llm-think-header' });
-      thinkHeader.createEl('span', { text: '💭', cls: 'llm-think-icon' });
+      const thinkIconEl = thinkHeader.createEl('span', { cls: 'llm-think-icon' });
+      setIcon(thinkIconEl, 'sparkles');
       thinkHeader.createEl('span', { text: 'Düşünce', cls: 'llm-think-label' });
-      const ch = thinkHeader.createEl('span', { text: '›', cls: 'llm-think-chevron' });
+      const ch = thinkHeader.createEl('span', { cls: 'llm-think-chevron' });
+      setIcon(ch, 'chevron-right');
       thinkBody = thinkEl.createEl('div', { cls: 'llm-think-body' });
-      thinkEl.style.display = 'none'; // hidden until we have content
+      thinkEl.style.display = 'none';
 
       thinkHeader.addEventListener('click', () => {
         const open = thinkBody!.hasClass('open');
@@ -152,9 +192,11 @@ export class ChatMessageRenderer {
 
     const bubble = el.createEl('div', { cls: 'llm-bubble llm-streaming' });
 
-    // Copy button (hidden until hover, filled in after streaming)
     const actions = el.createEl('div', { cls: 'llm-message-actions' });
-    const copyBtn = actions.createEl('button', { text: 'Kopyala', cls: 'llm-action-btn' });
+    const copyBtn = actions.createEl('button', { cls: 'llm-action-btn' });
+    const copyIcon = copyBtn.createEl('span');
+    setIcon(copyIcon, 'copy');
+    copyBtn.createEl('span', { text: 'Kopyala' });
     copyBtn.addEventListener('click', async () => {
       await navigator.clipboard.writeText(bubble.textContent ?? '');
     });
@@ -162,11 +204,15 @@ export class ChatMessageRenderer {
     return { el, thinkEl, thinkBody, bubble };
   }
 
-  static updateThinking(thinkEl: HTMLElement | null, thinkBody: HTMLElement | null, thinking: string, inThink: boolean): void {
+  static updateThinking(
+    thinkEl: HTMLElement | null,
+    thinkBody: HTMLElement | null,
+    thinking: string,
+    inThink: boolean,
+  ): void {
     if (!thinkEl || !thinkBody) return;
     thinkEl.style.display = '';
     thinkBody.textContent = thinking;
-    // auto-open while still thinking, auto-close when done
     thinkBody.toggleClass('open', inThink);
     thinkEl.querySelector('.llm-think-chevron')?.toggleClass('open', inThink);
   }
@@ -177,13 +223,11 @@ export class ChatMessageRenderer {
     app: App,
     component: Component,
   ): HTMLElement {
-    // Tool message (from history — no args available, show result only)
     if (message.role === 'tool') {
       const content = typeof message.content === 'string' ? message.content : '';
       return ChatMessageRenderer.renderToolBlock(container, message.toolName ?? 'tool', '{}', content);
     }
 
-    // Regular message
     const el = container.createEl('div', { cls: `llm-message llm-message-${message.role}` });
     const bubble = el.createEl('div', { cls: 'llm-bubble' });
 
@@ -191,11 +235,12 @@ export class ChatMessageRenderer {
       if (message.isStreaming) {
         bubble.textContent = message.content;
         bubble.addClass('llm-streaming');
+        el.addClass('llm-is-streaming');
       } else {
         MarkdownRenderer.render(app, message.content, bubble, '', component);
       }
     } else {
-      for (const part of message.content) {
+      for (const part of message.content as ContentPart[]) {
         if (part.type === 'text') {
           const textEl = bubble.createEl('div');
           MarkdownRenderer.render(app, part.text, textEl, '', component);
@@ -208,10 +253,37 @@ export class ChatMessageRenderer {
 
     if (message.role === 'assistant') {
       const actions = el.createEl('div', { cls: 'llm-message-actions' });
-      const copyBtn = actions.createEl('button', { text: t('copyMessage'), cls: 'llm-action-btn' });
+      const copyBtn = actions.createEl('button', { cls: 'llm-action-btn' });
+      const copyIcon = copyBtn.createEl('span');
+      setIcon(copyIcon, 'copy');
+      copyBtn.createEl('span', { text: t('copyMessage') });
       copyBtn.addEventListener('click', async () => {
-        const text = typeof message.content === 'string' ? message.content :
-          message.content.filter(p => p.type === 'text').map(p => (p as { type: 'text'; text: string }).text).join('\n');
+        const text =
+          typeof message.content === 'string'
+            ? message.content
+            : (message.content as ContentPart[])
+                .filter(p => p.type === 'text')
+                .map(p => (p as { type: 'text'; text: string }).text)
+                .join('\n');
+        await navigator.clipboard.writeText(text);
+      });
+    }
+
+    if (message.role === 'user') {
+      const actions = el.createEl('div', { cls: 'llm-message-actions' });
+      actions.style.alignSelf = 'flex-end';
+      const copyBtn = actions.createEl('button', { cls: 'llm-action-btn' });
+      const copyIcon = copyBtn.createEl('span');
+      setIcon(copyIcon, 'copy');
+      copyBtn.createEl('span', { text: 'Kopyala' });
+      copyBtn.addEventListener('click', async () => {
+        const text =
+          typeof message.content === 'string'
+            ? message.content
+            : (message.content as ContentPart[])
+                .filter(p => p.type === 'text')
+                .map(p => (p as { type: 'text'; text: string }).text)
+                .join('\n');
         await navigator.clipboard.writeText(text);
       });
     }
@@ -224,7 +296,13 @@ export class ChatMessageRenderer {
     if (bubble) bubble.textContent = content;
   }
 
-  static finalizeStreaming(el: HTMLElement, content: string, app: App, component: Component): void {
+  static finalizeStreaming(
+    el: HTMLElement,
+    content: string,
+    app: App,
+    component: Component,
+  ): void {
+    el.removeClass('llm-is-streaming');
     const bubble = el.querySelector('.llm-bubble') as HTMLElement | null;
     if (bubble) {
       bubble.removeClass('llm-streaming');

@@ -1,4 +1,5 @@
 import type { TFile } from 'obsidian';
+import { setIcon } from 'obsidian';
 import { t } from '../i18n';
 
 export class ContextBar {
@@ -12,17 +13,20 @@ export class ContextBar {
   update(file: TFile | null): void {
     this.container.empty();
     if (!file) {
-      this.container.createEl('span', { text: t('noActiveFile'), cls: 'llm-context-empty' });
+      this.container.createEl('span', { text: t('noActiveFile'), cls: 'llm-context-empty-chip' });
       return;
     }
 
     const mtime = new Date(file.stat.mtime).toLocaleString('tr-TR', {
-      month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+      month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
     });
 
-    const nameEl = this.container.createEl('span', { cls: 'llm-context-filename' });
-    nameEl.textContent = `📎 ${file.name}`;
-    nameEl.setAttribute('title', mtime);
+    const chip = this.container.createEl('div', { cls: 'llm-context-chip' });
+    chip.setAttribute('title', mtime);
+
+    const iconSpan = chip.createEl('span', { cls: 'llm-context-chip-icon' });
+    setIcon(iconSpan, 'file-text');
+    chip.createEl('span', { text: file.name, cls: 'llm-context-chip-name' });
   }
 
   getElement(): HTMLElement {
