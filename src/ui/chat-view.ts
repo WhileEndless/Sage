@@ -118,16 +118,12 @@ export class ChatView extends ItemView {
 
     // ── Bottom bar ────────────────────────────────────────────────────
     const bottom = root.createEl('div', { cls: 'llm-bottom' });
-
-    const toggleBar = bottom.createEl('div', { cls: 'llm-toggle-bar' });
-    this.buildToggleBar(toggleBar);
-
     const inputWrap = bottom.createEl('div', { cls: 'llm-input-wrap' });
 
     this.inputEl = inputWrap.createEl('textarea', {
       cls: 'llm-input',
       attr: {
-        placeholder: 'Mesajını yaz… (Enter: gönder, Shift+Enter: yeni satır)',
+        placeholder: 'Mesajını yaz… (Enter: gönder  ·  Shift+Enter: yeni satır)',
         rows: '2',
       },
     });
@@ -135,6 +131,9 @@ export class ChatView extends ItemView {
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
         this.handleSend();
+      } else if (e.key === 'Escape' && this.abortController) {
+        e.preventDefault();
+        this.stopStreaming();
       }
     });
     this.inputEl.addEventListener('input', () => {
@@ -152,13 +151,9 @@ export class ChatView extends ItemView {
 
     const btnRow = inputFooter.createEl('div', { cls: 'llm-input-btns' });
 
-    this.sendBtn = btnRow.createEl('button', { cls: 'llm-send-btn', attr: { title: 'Gönder (Enter)' } });
-    const sendIconEl = this.sendBtn.createEl('span');
-    setIcon(sendIconEl, 'send');
-    this.sendBtn.createEl('span', { text: 'Gönder' });
-    this.sendBtn.addEventListener('click', () => this.handleSend());
-
-    this.stopBtn = btnRow.createEl('button', { cls: 'llm-stop-btn', attr: { title: 'Durdur' } });
+    // Only stop button — send via Enter key
+    this.sendBtn = document.createElement('button'); // kept as field, unused in UI
+    this.stopBtn = btnRow.createEl('button', { cls: 'llm-stop-btn', attr: { title: 'Durdur (Esc)' } });
     const stopIconEl = this.stopBtn.createEl('span');
     setIcon(stopIconEl, 'square');
     this.stopBtn.createEl('span', { text: 'Durdur' });

@@ -334,6 +334,7 @@
   margin: auto;
   padding: 32px 20px;
   text-align: center;
+  flex-shrink: 0;
 }
 .llm-empty-icon {
   display: flex;
@@ -355,6 +356,7 @@
   flex-direction: column;
   max-width: 86%;
   position: relative;
+  flex-shrink: 0; /* never let the flex container squish messages */
 }
 .llm-message-user      { align-self: flex-end;   margin-top: 14px; }
 .llm-message-assistant { align-self: flex-start; margin-top: 14px; }
@@ -461,6 +463,7 @@
   align-items: center;
   gap: 5px;
   padding: 14px 4px;
+  flex-shrink: 0;
 }
 .llm-loading span {
   width: 6px;
@@ -485,6 +488,7 @@
   border: 1px solid var(--background-modifier-border);
   font-size: 0.81em;
   max-width: 94%;
+  flex-shrink: 0; /* must not shrink inside the flex messages column */
 }
 
 .llm-tool-header {
