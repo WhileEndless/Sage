@@ -72,21 +72,27 @@ export class ContextBuilder {
     return parts.join('\n');
   }
 
-  /** Build the per-turn trailing system reminder (budget + intent hint). */
+  /** Build the per-turn trailing system reminder (budget + decisive action). */
   buildTrailingReminder(settings: LLMAssistantSettings): string {
     const lines: string[] = [];
 
+    // Always: bias toward decisive action (Gemma 4 tends to overthink)
+    lines.push(
+      '[Hatırlatma] KISA düşün. Eylem fiili açıksa (yap, güncelle, sil, taşı, ' +
+      'işaretle) doğrudan tool çağır — niyet açıklamasını uzatma. Belirsizlik ' +
+      'yoksa "Anladığım:" cümlesi YAZMA, sadece uygula. Düşünceni 2-3 cümleyi ' +
+      'aşma.',
+    );
+
     if (settings.thinkingBudget === -1) {
       lines.push(
-        '[Hatırlatma] Düşünme KAPALI. <think> bloğu açma, reasoning yapma. ' +
-        'Tool gerekiyorsa doğrudan çağır, yanıt gerekiyorsa doğrudan yaz. /no_think',
+        'Düşünme KAPALI: <think> bloğu açma, reasoning yapma. /no_think',
       );
     } else if (settings.thinkingBudget > 0) {
       const approxWords = Math.round(settings.thinkingBudget / 4);
       lines.push(
-        `[Hatırlatma] Bu yanıt için düşünme bütçen ~${settings.thinkingBudget} token ` +
-        `(~${approxWords} kelime). Önceki turlardaki reasoning'i tekrar etme. ` +
-        `Bütçe dolarsa düşünmeyi hemen kes ve yanıta geç.`,
+        `Düşünme bütçen ~${settings.thinkingBudget} token (~${approxWords} kelime). ` +
+        `Önceki turlardaki reasoning'i tekrar etme. Bütçe dolarsa düşünmeyi hemen kes.`,
       );
     }
 
