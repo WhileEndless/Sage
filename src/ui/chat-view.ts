@@ -483,21 +483,26 @@ export class ChatView extends ItemView {
     const pct = Math.min(999, Math.round(ratio * 100));
     const fmtK = (n: number) => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'k' : String(n);
 
-    this.tokenCountEl.textContent = `Context · ${fmtK(totalTokens)} / ${fmtK(maxTokens)}  ·  %${pct}`;
-    this.tokenCountEl.setAttribute(
-      'title',
-      `Bağlam kullanımı:\n${totalTokens.toLocaleString()} token kullanıldı\n${maxTokens.toLocaleString()} token sınır\n%${pct} dolu`,
-    );
+    this.tokenCountEl.empty();
+    this.tokenCountEl.createSpan({ text: 'Context', cls: 'llm-ctx-label' });
+    this.tokenCountEl.createSpan({ text: `${fmtK(totalTokens)} / ${fmtK(maxTokens)}` });
+    this.tokenCountEl.createSpan({ text: `%${pct}`, cls: 'llm-ctx-pct' });
+
+    const wrap = this.tokenCountEl.parentElement;
+    if (wrap) {
+      wrap.setAttribute(
+        'title',
+        `Bağlam kullanımı\n` +
+        `${totalTokens.toLocaleString()} / ${maxTokens.toLocaleString()} token (%${pct})`,
+      );
+    }
     this.tokenCountEl.className = `llm-token-count llm-ctx-${level}`;
 
-    // Update progress bar fill
     const fill = this.containerEl.querySelector('.llm-ctx-bar-fill') as HTMLElement | null;
     if (fill) {
       fill.style.width = Math.min(100, ratio * 100) + '%';
       fill.dataset.level = level;
     }
-    const bar = this.containerEl.querySelector('.llm-ctx-bar') as HTMLElement | null;
-    if (bar) bar.dataset.level = level;
   }
 
   // ── Send ───────────────────────────────────────────────────────────

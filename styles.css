@@ -813,47 +813,69 @@
   min-width: 0;
 }
 
-/* Context usage: progress bar + label stacked */
+/* Context usage: pill-shaped bar with text overlaid */
 .llm-ctx-wrap {
+  position: relative;
   display: flex;
-  flex-direction: column;
-  gap: 3px;
+  align-items: center;
   flex: 1;
   min-width: 0;
-  max-width: 220px;
+  max-width: 260px;
+  height: 22px;
+  background: var(--background-modifier-border);
+  border-radius: 11px;
+  overflow: hidden;
+  cursor: help;
 }
 .llm-ctx-bar {
-  width: 100%;
-  height: 4px;
-  background: var(--background-modifier-border);
-  border-radius: 3px;
-  overflow: hidden;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
 }
 .llm-ctx-bar-fill {
   height: 100%;
   width: 0%;
-  background: var(--llm-accent, #6366f1);
-  border-radius: 3px;
-  transition: width 0.25s ease, background-color 0.2s ease;
+  background: var(--llm-accent-dim, rgba(99, 102, 241, 0.18));
+  transition: width 0.3s ease, background-color 0.2s ease;
 }
-.llm-ctx-bar-fill[data-level="warn"] { background: var(--color-yellow, #d97706); }
-.llm-ctx-bar-fill[data-level="crit"] { background: var(--text-error); }
+.llm-ctx-bar-fill[data-level="warn"] { background: rgba(217, 119, 6, 0.22); }
+.llm-ctx-bar-fill[data-level="crit"] { background: rgba(239, 68, 68, 0.25); }
 
 .llm-token-count {
-  font-size: 0.76em;
-  color: var(--text-muted);
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  padding: 0 11px;
+  font-size: 0.74em;
+  font-weight: 500;
+  color: var(--text-normal);
   user-select: none;
   font-variant-numeric: tabular-nums;
-  cursor: help;
   letter-spacing: 0.01em;
-  line-height: 1.2;
+  line-height: 22px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
-.llm-token-count.llm-ctx-ok   { color: var(--text-muted); }
-.llm-token-count.llm-ctx-warn { color: var(--color-yellow, #d97706); }
-.llm-token-count.llm-ctx-crit { color: var(--text-error); font-weight: 600; }
+.llm-ctx-label {
+  color: var(--text-faint);
+  font-weight: 400;
+}
+.llm-ctx-sep {
+  color: var(--text-faint);
+  opacity: 0.5;
+}
+.llm-ctx-pct {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.llm-token-count.llm-ctx-warn .llm-ctx-pct { color: var(--color-yellow, #d97706); }
+.llm-token-count.llm-ctx-crit .llm-ctx-pct,
+.llm-token-count.llm-ctx-crit               { color: var(--text-error); }
 
 .llm-streaming-stat {
   font-size: 0.67em;
