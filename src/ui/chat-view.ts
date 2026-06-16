@@ -570,6 +570,29 @@ export class ChatView extends ItemView {
     let thinkStartMs: number | null = null;
     let thinkEndMs: number | null = null;
 
+    // Markdown render throttling
+    let lastRender = 0;
+    let pendingRenderText = '';
+    let renderScheduled = false;
+    const RENDER_INTERVAL_MS = 120;
+    const renderMarkdown = (text: string) => {
+      pendingRenderText = text;
+      const now = Date.now();
+      if (now - lastRender >= RENDER_INTERVAL_MS) {
+        lastRender = now;
+        bubble.empty();
+        MarkdownRenderer.render(this.app, pendingRenderText, bubble, '', this.component);
+      } else if (!renderScheduled) {
+        renderScheduled = true;
+        window.setTimeout(() => {
+          renderScheduled = false;
+          lastRender = Date.now();
+          bubble.empty();
+          MarkdownRenderer.render(this.app, pendingRenderText, bubble, '', this.component);
+        }, RENDER_INTERVAL_MS - (now - lastRender));
+      }
+    };
+
     const tools = toolExecutor.getDefinitions();
     const pendingToolCalls: Map<string, { name: string; args: string }> = new Map();
 
@@ -601,9 +624,9 @@ export class ChatView extends ItemView {
             if (inThink && thinkStartMs === null)   thinkStartMs = Date.now();
             if (!inThink && thinkStartMs !== null && thinkEndMs === null) thinkEndMs = Date.now();
             ChatMessageRenderer.updateThinking(thinkEl, thinkBody, thinking, inThink);
-            bubble.textContent = response || '';
+            if (response) renderMarkdown(response);
           } else {
-            bubble.textContent = accRaw;
+            renderMarkdown(accRaw);
           }
           this.scrollToBottom();
         },
@@ -723,24 +746,27 @@ export class ChatView extends ItemView {
     const thread = this.deps.memory.getActiveThread();
     // Only rename default-named threads (pattern: "Sohbet N")
     if (!/^Sohbet \d+$/.test(thread.name)) return;
-    // Wait for at least 3 message pairs
-    const msgCount = thread.messages.filter(m => m.role === 'user' || m.role === 'assistant').length;
-    if (msgCount < 3) return;
+    // Need at least 1 user message + 1 assistant reply
+    const dialog = thread.messages.filter(m => m.role === 'user' || m.role === 'assistant');
+    if (dialog.length < 2) return;
+    // Only auto-rename after the first user+assistant pair (skip subsequent turns)
+    if (dialog.length > 4) return;
 
     const { provider, settings } = this.deps;
     if (!provider || !settings.chatModel) return;
 
-    const recentMessages = thread.messages
-      .filter(m => m.role === 'user' || m.role === 'assistant')
-      .slice(-6)
+    const recentMessages = dialog
+      .slice(-4)
       .map(m => {
         const content =
           typeof m.content === 'string'
             ? m.content
             : ((m.content as ContentPart[]).find(p => p.type === 'text') as TextPart | undefined)?.text ?? '';
-        return `${m.role === 'user' ? 'K' : 'A'}: ${content.slice(0, 80)}`;
+        return `${m.role === 'user' ? 'K' : 'A'}: ${content.slice(0, 120)}`;
       })
       .join('\n');
+
+    if (!recentMessages.trim()) return;
 
     try {
       let name = '';
@@ -750,13 +776,15 @@ export class ChatView extends ItemView {
           {
             id: 'sys',
             role: 'system',
-            content: 'Sadece kısa bir başlık üret. Başka hiçbir şey yazma.',
+            content:
+              'Sadece sohbet başlığı üret. Türkçe, 2-5 kelime, tırnak yok, ' +
+              'açıklama yok, etiket yok. Sadece başlık metnini yaz. /no_think',
             timestamp: 0,
           },
           {
             id: 'usr',
             role: 'user',
-            content: `Bu sohbet için 3-5 kelimelik Türkçe başlık öner:\n${recentMessages}`,
+            content: `Aşağıdaki sohbet için kısa bir Türkçe başlık üret. Sadece başlığı döndür:\n\n${recentMessages}`,
             timestamp: 0,
           },
         ],
@@ -769,12 +797,17 @@ export class ChatView extends ItemView {
         },
         ctrl.signal,
         0.3,
-        30,
+        50,
         -1, // no thinking needed for naming
       );
       // Strip <think>...</think> blocks — only keep the actual response
       const { response: nameResponse } = parseThinkingContent(name.trim());
-      name = nameResponse.trim().replace(/^["'«»]+|["'«»]+$/g, '').replace(/\n.*/s, '').slice(0, 40);
+      name = nameResponse
+        .trim()
+        .replace(/^["'«»\s]+|["'«»\s]+$/g, '')
+        .replace(/\n.*/s, '')
+        .replace(/^(başlık|title)\s*[:\-]\s*/i, '')
+        .slice(0, 50);
       if (name.length > 2) {
         await this.deps.memory.renameThread(thread.id, name);
         this.updateThreadLabel();

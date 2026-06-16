@@ -335,34 +335,41 @@
   align-items: center;
   gap: 2px;
   flex-shrink: 0;
-  opacity: 0;
+  opacity: 0.35;
   transition: opacity 0.12s;
 }
 .llm-thread-item:hover .llm-thread-item-actions { opacity: 1; }
 
 .llm-thread-item-del {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   background: none;
   border: none;
   border-radius: 5px;
   cursor: pointer;
-  color: var(--text-faint);
+  color: var(--text-muted);
   transition: color 0.1s, background 0.1s;
   flex-shrink: 0;
+  padding: 0;
 }
 .llm-thread-item-del:hover {
   color: var(--text-error);
-  background: rgba(255, 60, 60, 0.08);
+  background: rgba(255, 60, 60, 0.10);
 }
 .llm-thread-item-del:first-child:hover {
   color: var(--llm-accent);
   background: var(--llm-accent-dim);
 }
-.llm-thread-item-del svg { width: 13px; height: 13px; }
+.llm-thread-item-del svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  fill: none;
+  display: block;
+}
 
 .llm-thread-new-btn {
   display: flex;
