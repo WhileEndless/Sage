@@ -27,14 +27,30 @@ export class ContextBuilder {
 
     if (activeFile) {
       const mtime = new Date(activeFile.stat.mtime).toLocaleString('tr-TR');
-      const cursor = cursorInfo ? ` | İmleç konumu: ${cursorInfo}` : '';
+      const cursor = cursorInfo ? ` | İmleç: ${cursorInfo}` : '';
+
+      // Derive parent folder from the file path
+      const pathParts = activeFile.path.split('/');
+      const parentFolder = pathParts.length > 1 ? pathParts.slice(0, -1).join('/') : '';
+      const parentHint = parentFolder
+        ? `Üst klasör: "${parentFolder}" — Bu klasörü listelemek: list_folder(path="${parentFolder}") veya get_folder_tree(path="${parentFolder}")`
+        : `Üst klasör: Kök — list_folder(path="") veya get_folder_tree(path="")`;
+
       parts.push(
         `\n[Aktif Not — VARSAYILAN HEDEF]\n` +
         `Dosya: ${activeFile.path}\n` +
         `Son değişiklik: ${mtime}${cursor}\n` +
-        `Kullanıcı hangi dosyadan bahsettiğini belirtmezse BU dosyayı kullan. ` +
-        `İşlem için önce get_active_note ile içeriği oku.`,
+        parentHint + '\n' +
+        `Belirtilmemiş dosya işlemlerinde BU dosyayı kullan; önce get_active_note ile içeriği oku.`,
       );
+    }
+
+    // Thinking budget hint — injected regardless of API parameter support
+    if (settings.thinkingBudget === -1) {
+      parts.push('\n[Düşünme: KAPALI] /no_think — Bu istek için düşünce adımı kullanma, doğrudan yanıtla.');
+    } else if (settings.thinkingBudget > 0) {
+      const approxWords = Math.round(settings.thinkingBudget / 4);
+      parts.push(`\n[Düşünme bütçesi: ~${settings.thinkingBudget} token] Düşüncelerini yaklaşık ${approxWords} kelimeyle sınırla.`);
     }
 
     return parts.join('\n');

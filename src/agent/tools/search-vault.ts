@@ -7,12 +7,19 @@ import { VectorSearch } from '../../rag/search';
 export class SearchVaultTool extends BaseTool {
   readonly definition: ToolDefinition = {
     name: 'search_vault',
-    description: 'Vault\'daki notlarda semantik arama yapar ve en alakalı içerikleri döndürür.',
+    description:
+      "Vault'daki notlarda semantik/kelime araması yapar ve en alakalı içerikleri döndürür. " +
+      "İsteğe bağlı folder parametresiyle aramayı belirli bir klasörle sınırlayabilirsin. " +
+      "Örnek: folder='Projects/Web' ile sadece o klasördeki notlarda ara.",
     parameters: {
       type: 'object',
       properties: {
         query: { type: 'string', description: 'Arama sorgusu' },
-        topK: { type: 'string', description: 'Döndürülecek maksimum sonuç sayısı (varsayılan 5)' },
+        topK:  { type: 'number', description: 'Döndürülecek maksimum sonuç sayısı (varsayılan 5)' },
+        folder: {
+          type: 'string',
+          description: 'Aramayı bu klasörle sınırla (örn. "Projects/Web"). Boş = tüm vault.',
+        },
       },
       required: ['query'],
     },
@@ -22,29 +29,41 @@ export class SearchVaultTool extends BaseTool {
     super();
   }
 
-  async execute(args: unknown, context: ToolContext): Promise<string> {
-    const { query, topK = 5 } = args as { query: string; topK?: number };
+  async execute(args: unknown, _context: ToolContext): Promise<string> {
+    const { query, topK = 5, folder = '' } = args as {
+      query: string;
+      topK?: number;
+      folder?: string;
+    };
 
-    const chunks = await this.vectorStore.getChunksWithEmbeddings();
+    const allChunks = await this.vectorStore.getChunksWithEmbeddings();
+    const base = allChunks.length > 0 ? allChunks : await this.vectorStore.getAllChunks();
+
+    // Filter to folder scope if specified
+    const prefix = folder ? (folder.endsWith('/') ? folder : folder + '/') : '';
+    const scoped = folder
+      ? base.filter(c => c.filePath.startsWith(prefix) || c.filePath === folder)
+      : base;
+
+    if (scoped.length === 0) {
+      return folder
+        ? `"${folder}" klasöründe indekslenmiş içerik bulunamadı. get_folder_tree veya list_folder kullan.`
+        : 'Vault indeksi boş.';
+    }
+
     let results: Array<VaultChunk & { score: number }>;
-
-    if (chunks.length > 0) {
-      const { embeddings } = await this.embedProvider.embed([query]);
-      if (embeddings[0] && embeddings[0].length > 0) {
-        results = VectorSearch.search(embeddings[0], chunks, Number(topK));
-      } else {
-        results = VectorSearch.tfidfSearch(query, chunks, Number(topK));
-      }
+    const { embeddings } = await this.embedProvider.embed([query]);
+    if (embeddings[0]?.length) {
+      results = VectorSearch.search(embeddings[0], scoped, Number(topK));
     } else {
-      const allChunks = await this.vectorStore.getAllChunks();
-      results = VectorSearch.tfidfSearch(query, allChunks, Number(topK));
+      results = VectorSearch.tfidfSearch(query, scoped, Number(topK));
     }
 
     if (results.length === 0) return 'Sonuç bulunamadı.';
 
     return results.map((r, i) => {
       const heading = r.headingPath.join(' > ');
-      return `[${i + 1}] ${r.fileName}${heading ? ` > ${heading}` : ''} (skor: ${r.score.toFixed(3)})\n${r.content.slice(0, 300)}...`;
+      return `[${i + 1}] ${r.filePath}${heading ? ` > ${heading}` : ''} (skor: ${r.score.toFixed(3)})\n${r.content.slice(0, 300)}...`;
     }).join('\n\n---\n\n');
   }
 }

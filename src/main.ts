@@ -30,6 +30,7 @@ import { CreateFolderTool } from './agent/tools/create-folder';
 import { RenameFolderTool } from './agent/tools/rename-folder';
 import { DeleteFolderTool } from './agent/tools/delete-folder';
 import { ListFolderTool } from './agent/tools/list-folder';
+import { GetFolderTreeTool } from './agent/tools/get-folder-tree';
 import { SearchVaultTool } from './agent/tools/search-vault';
 import { GetActiveNoteTool } from './agent/tools/get-active-note';
 import { InsertAtCursorTool } from './agent/tools/insert-at-cursor';
@@ -234,6 +235,7 @@ export default class LLMAssistantPlugin extends Plugin {
       new RenameFolderTool(),
       new DeleteFolderTool(),
       new ListFolderTool(),
+      new GetFolderTreeTool(),
       new SearchVaultTool(this.vectorStore, this.embedProvider),
       new GetActiveNoteTool(),
       new InsertAtCursorTool(),

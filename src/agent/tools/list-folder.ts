@@ -41,16 +41,19 @@ export class ListFolderTool extends BaseTool {
       lines.push(...allFiles);
       lines.push(`\nToplam: ${allFiles.length} öğe`);
     } else {
-      for (const child of (folder as TFolder).children) {
+      const children = (folder as TFolder).children;
+      for (const child of children) {
         if ('children' in child) {
-          lines.push(`📁 ${child.name}/  (${(child as TFolder).children.length} öğe)`);
+          const sub = child as TFolder;
+          lines.push(`📁 ${sub.path}/  (${sub.children.length} öğe)`);
         } else {
           const f = child as TFile;
           const size = (f.stat.size / 1024).toFixed(1);
-          lines.push(`📄 ${f.name}  (${size} KB)`);
+          const mtime = new Date(f.stat.mtime).toLocaleString('tr-TR');
+          lines.push(`📄 ${f.path}  (${size} KB, son değişiklik: ${mtime})`);
         }
       }
-      lines.push(`\nToplam: ${(folder as TFolder).children.length} öğe. Tüm notları görmek için recursive=true kullan.`);
+      lines.push(`\nToplam: ${children.length} öğe. Mtime'a göre sıralı liste için get_folder_tree kullan.`);
     }
 
     return lines.join('\n');
@@ -61,10 +64,13 @@ export class ListFolderTool extends BaseTool {
     for (const child of folder.children) {
       if (out.length >= max) { out.push('… (limit aşıldı, arama için search_vault kullan)'); return; }
       if ('children' in child) {
-        out.push(`📁 ${prefix}${child.name}/`);
-        this.collectFiles(child as TFolder, `${prefix}${child.name}/`, out, max);
+        const sub = child as TFolder;
+        out.push(`📁 ${sub.path}/`);
+        this.collectFiles(sub, prefix, out, max);
       } else {
-        out.push(`📄 ${prefix}${(child as TFile).name}`);
+        const f = child as TFile;
+        const mtime = new Date(f.stat.mtime).toLocaleString('tr-TR');
+        out.push(`📄 ${f.path}  (${mtime})`);
       }
     }
   }
