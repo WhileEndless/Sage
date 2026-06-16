@@ -77,6 +77,10 @@ export class LMStudioProvider extends LLMProvider {
     let buffer = '';
     const pendingToolCalls: Map<number, { id: string; name: string; args: string }> = new Map();
 
+    // Track reasoning_content state for <think> tag synthesis
+    let thinkOpen = false;
+    let thinkClosed = false;
+
     try {
       while (true) {
         const { done, value } = await reader.read();
@@ -99,9 +103,17 @@ export class LMStudioProvider extends LLMProvider {
           const delta = choice.delta as Record<string, unknown> | undefined;
           if (!delta) continue;
 
+          // Handle reasoning_content (LM Studio thinking tokens)
+          const reasoningContent = (delta as Record<string, unknown>).reasoning_content as string | null;
           const content = delta.content as string | null;
-          if (content) callbacks.onChunk(content);
 
+          if (reasoningContent) {
+            if (!thinkOpen) { callbacks.onChunk('<think>'); thinkOpen = true; }
+            callbacks.onChunk(reasoningContent);
+          } else if (content) {
+            if (thinkOpen && !thinkClosed) { callbacks.onChunk('</think>'); thinkClosed = true; }
+            callbacks.onChunk(content);
+          }
           const toolCalls = delta.tool_calls as Array<Record<string, unknown>> | undefined;
           if (toolCalls) {
             for (const tc of toolCalls) {

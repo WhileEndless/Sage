@@ -66,12 +66,24 @@ export function parseThinkingContent(raw: string): {
   inThink: boolean;
 } {
   const S = '<think>', E = '</think>';
-  if (!raw.startsWith(S)) return { thinking: null, response: raw, inThink: false };
-  const endIdx = raw.indexOf(E);
-  if (endIdx === -1) return { thinking: raw.slice(S.length), response: '', inThink: true };
+  const startIdx = raw.indexOf(S);
+  if (startIdx === -1) return { thinking: null, response: raw, inThink: false };
+
+  const beforeThink = raw.slice(0, startIdx);
+  const endIdx = raw.indexOf(E, startIdx + S.length);
+
+  if (endIdx === -1) {
+    // Still inside thinking block
+    return {
+      thinking: raw.slice(startIdx + S.length),
+      response: beforeThink,
+      inThink: true,
+    };
+  }
+
   return {
-    thinking: raw.slice(S.length, endIdx),
-    response: raw.slice(endIdx + E.length).replace(/^\n+/, ''),
+    thinking: raw.slice(startIdx + S.length, endIdx),
+    response: (beforeThink + raw.slice(endIdx + E.length)).replace(/^\n+/, ''),
     inThink: false,
   };
 }

@@ -181,6 +181,13 @@
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.07em;
+  flex: 1;
+}
+
+.llm-thread-panel-btns {
+  display: flex;
+  align-items: center;
+  gap: 1px;
 }
 
 .llm-thread-list {

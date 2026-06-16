@@ -27,7 +27,14 @@ export class ContextBuilder {
 
     if (activeFile) {
       const mtime = new Date(activeFile.stat.mtime).toLocaleString('tr-TR');
-      parts.push(`[Bağlam] Açık not: ${activeFile.path} (${mtime})${cursorInfo ? ` — imleç: ${cursorInfo}` : ''}`);
+      const cursor = cursorInfo ? ` | İmleç konumu: ${cursorInfo}` : '';
+      parts.push(
+        `\n[Aktif Not — VARSAYILAN HEDEF]\n` +
+        `Dosya: ${activeFile.path}\n` +
+        `Son değişiklik: ${mtime}${cursor}\n` +
+        `Kullanıcı hangi dosyadan bahsettiğini belirtmezse BU dosyayı kullan. ` +
+        `İşlem için önce get_active_note ile içeriği oku.`,
+      );
     }
 
     return parts.join('\n');

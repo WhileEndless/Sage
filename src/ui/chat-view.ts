@@ -1,6 +1,6 @@
-import { ItemView, WorkspaceLeaf, MarkdownView, MarkdownRenderer, Notice, Component, setIcon } from 'obsidian';
+import { ItemView, WorkspaceLeaf, MarkdownView, MarkdownRenderer, Notice, Component, setIcon, TFile } from 'obsidian';
 import type { App } from 'obsidian';
-import type { ChatMessage, ContentPart, TextPart, LLMAssistantSettings } from '../types';
+import type { ChatMessage, ChatThread, ContentPart, TextPart, LLMAssistantSettings } from '../types';
 import { t } from '../i18n';
 import { ContextBar } from './context-bar';
 import { ChatMessageRenderer, parseThinkingContent } from './chat-message';
@@ -44,6 +44,7 @@ export class ChatView extends ItemView {
 
   private abortController: AbortController | null = null;
   private useRag = true;
+  private outsideClickHandler: ((e: MouseEvent) => void) | null = null;
 
   constructor(leaf: WorkspaceLeaf, deps: ChatViewDeps) {
     super(leaf);
@@ -168,6 +169,19 @@ export class ChatView extends ItemView {
     this.registerEvent(this.app.workspace.on('editor-change', () => this.updateContextBar()));
     this.updateContextBar();
 
+    // Close thread panel when clicking outside
+    this.outsideClickHandler = (e: MouseEvent) => {
+      if (!this.threadPanelEl?.hasClass('open')) return;
+      const threadBtn = this.containerEl.querySelector('.llm-thread-btn');
+      if (
+        !this.threadPanelEl.contains(e.target as Node) &&
+        !threadBtn?.contains(e.target as Node)
+      ) {
+        this.closeThreadPanel();
+      }
+    };
+    document.addEventListener('click', this.outsideClickHandler);
+
     this.renderMessages();
   }
 
@@ -193,7 +207,14 @@ export class ChatView extends ItemView {
 
     const panelHeader = panel.createEl('div', { cls: 'llm-thread-panel-header' });
     panelHeader.createEl('span', { text: 'Sohbetler', cls: 'llm-thread-panel-title' });
-    const closeBtn = panelHeader.createEl('button', { cls: 'llm-btn-ghost', attr: { title: 'Kapat' } });
+
+    const headerBtns = panelHeader.createEl('div', { cls: 'llm-thread-panel-btns' });
+
+    const exportBtn = headerBtns.createEl('button', { cls: 'llm-btn-ghost', attr: { title: 'Aktif sohbeti not olarak kaydet' } });
+    setIcon(exportBtn, 'download');
+    exportBtn.addEventListener('click', () => this.exportActiveThread());
+
+    const closeBtn = headerBtns.createEl('button', { cls: 'llm-btn-ghost', attr: { title: 'Kapat' } });
     setIcon(closeBtn, 'x');
     closeBtn.addEventListener('click', () => this.closeThreadPanel());
 
@@ -674,9 +695,86 @@ export class ChatView extends ItemView {
     });
   }
 
+  // ── Export ─────────────────────────────────────────────────────────
+
+  private async exportActiveThread(): Promise<void> {
+    const thread = this.deps.memory.getActiveThread();
+    const md = this.threadToMarkdown(thread);
+    const safeName = thread.name.replace(/[/\\?%*:|"<>]/g, '-').slice(0, 50);
+    const path = `Sohbetler/${safeName}.md`;
+
+    try {
+      let folder = this.app.vault.getAbstractFileByPath('Sohbetler');
+      if (!folder) await this.app.vault.createFolder('Sohbetler');
+
+      const existing = this.app.vault.getAbstractFileByPath(path);
+      if (existing instanceof TFile) {
+        await this.app.vault.modify(existing, md);
+      } else {
+        await this.app.vault.create(path, md);
+      }
+
+      new Notice(`Sohbet kaydedildi: ${path}`);
+      const file = this.app.vault.getAbstractFileByPath(path);
+      if (file instanceof TFile) {
+        await this.app.workspace.getLeaf(false).openFile(file);
+      }
+    } catch {
+      await navigator.clipboard.writeText(md);
+      new Notice('Vault\'a kaydedilemedi — panoya kopyalandı');
+    }
+  }
+
+  private threadToMarkdown(thread: ChatThread): string {
+    const date = new Date(thread.createdAt).toLocaleDateString('tr-TR', {
+      day: 'numeric', month: 'long', year: 'numeric',
+    });
+    const msgCount = thread.messages.filter(m => m.role !== 'system').length;
+    const lines: string[] = [
+      `# ${thread.name}`,
+      ``,
+      `> Tarih: ${date} · ${msgCount} mesaj`,
+      ``,
+      `---`,
+      ``,
+    ];
+
+    for (const msg of thread.messages) {
+      if (msg.role === 'system' || msg.role === 'tool') continue;
+      const time = new Date(msg.timestamp).toLocaleTimeString('tr-TR', {
+        hour: '2-digit', minute: '2-digit',
+      });
+      const role = msg.role === 'user' ? '**Sen**' : '**Asistan**';
+      const content =
+        typeof msg.content === 'string'
+          ? msg.content
+          : (msg.content as ContentPart[])
+              .filter(p => p.type === 'text')
+              .map(p => (p as TextPart).text)
+              .join('\n');
+
+      lines.push(`### ${role} — ${time}`);
+      lines.push('');
+      if (msg.thinking) {
+        lines.push(`<details><summary>Düşünce süreci</summary>\n\n${msg.thinking}\n\n</details>`);
+        lines.push('');
+      }
+      lines.push(content);
+      lines.push('');
+      lines.push('---');
+      lines.push('');
+    }
+
+    return lines.join('\n');
+  }
+
   async onClose(): Promise<void> {
     this.stopStreaming();
     this.closeThreadPanel();
+    if (this.outsideClickHandler) {
+      document.removeEventListener('click', this.outsideClickHandler);
+      this.outsideClickHandler = null;
+    }
     this.component.unload();
   }
 
