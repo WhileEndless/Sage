@@ -28,6 +28,8 @@ const TOOL_ICONS: Record<string, string> = {
   list_skills:       'sparkles',
   read_skill:        'book-open',
   search_skills:     'search',
+  list_file_history:    'history',
+  restore_file_version: 'rotate-ccw',
 };
 
 const TOOL_LABELS: Record<string, string> = {
@@ -54,9 +56,11 @@ const TOOL_LABELS: Record<string, string> = {
   forget_memory:     'Hafızadan sil',
   grant_permission:  'İzin ver',
   get_style_profile: 'Stil profili',
-  list_skills:       'Becerileri listele',
-  read_skill:        'Beceri yükle',
-  search_skills:     'Beceri ara',
+  list_skills:       'Skill listesi',
+  read_skill:        'Skill yükle',
+  search_skills:     'Skill ara',
+  list_file_history:    'Dosya geçmişi',
+  restore_file_version: 'Sürümü geri yükle',
 };
 
 function toolIcon(name: string): string  { return TOOL_ICONS[name] ?? 'settings'; }

@@ -4,12 +4,15 @@ import { BaseTool, type ToolDefinition, type ToolContext } from './base-tool';
 export class MoveNoteTool extends BaseTool {
   readonly definition: ToolDefinition = {
     name: 'move_note',
-    description: 'Bir notu taşır veya yeniden adlandırır.',
+    description:
+      'Bir notu taşır VEYA yeniden adlandırır. "Notu yeniden adlandır", "dosya adını değiştir", ' +
+      '"şu notun adı şu olsun" gibi isteklerde KULLAN. Sadece dosya adını değiştirmek için: ' +
+      'path="klasör/eski.md", newPath="klasör/yeni.md" (aynı klasör, farklı isim).',
     parameters: {
       type: 'object',
       properties: {
-        path: { type: 'string', description: 'Mevcut not yolu' },
-        newPath: { type: 'string', description: 'Yeni yol' },
+        path: { type: 'string', description: 'Mevcut not yolu (örn: "Notlar/eski.md")' },
+        newPath: { type: 'string', description: 'Yeni yol/ad (örn: "Notlar/yeni.md")' },
       },
       required: ['path', 'newPath'],
     },

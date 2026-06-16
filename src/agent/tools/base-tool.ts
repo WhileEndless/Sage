@@ -6,6 +6,7 @@ import type { UserMemory } from '../user-memory';
 import type { StyleProfileAnalyzer } from '../style-profile';
 import type { LLMProvider } from '../../api/base';
 import type { SkillLoader } from '../../skills/loader';
+import type { VaultCheckpoint } from '../vault-checkpoint';
 
 export interface ToolDefinition {
   name: string;
@@ -26,6 +27,7 @@ export interface ToolContext {
   provider?: LLMProvider;
   settings: LLMAssistantSettings;
   skillLoader: SkillLoader;
+  vaultCheckpoint: VaultCheckpoint;
 }
 
 export abstract class BaseTool {

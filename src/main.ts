@@ -45,6 +45,8 @@ import { GetStyleProfileTool } from './agent/tools/get-style-profile';
 import { ListSkillsTool } from './agent/tools/list-skills';
 import { ReadSkillTool } from './agent/tools/read-skill';
 import { SearchSkillsTool } from './agent/tools/search-skills';
+import { ListFileHistoryTool } from './agent/tools/list-file-history';
+import { RestoreFileVersionTool } from './agent/tools/restore-file-version';
 import { SkillLoader } from './skills/loader';
 import { ChatView, CHAT_VIEW_TYPE, type ChatViewDeps } from './ui/chat-view';
 import { LLMSettingsTab } from './ui/settings-tab';
@@ -80,6 +82,7 @@ export default class LLMAssistantPlugin extends Plugin {
   contextBuilder!: ContextBuilder;
   toolExecutor!: ToolExecutor;
   skillLoader!: SkillLoader;
+  vaultCheckpoint!: VaultCheckpoint;
 
   private stopIndexerWatcher: (() => void) | null = null;
   private pluginData: PluginData | null = null;
@@ -149,7 +152,8 @@ export default class LLMAssistantPlugin extends Plugin {
     this.contextBuilder = new ContextBuilder();
 
     // Tool executor (with vault checkpoint support)
-    this.toolExecutor = new ToolExecutor(new VaultCheckpoint(this.app));
+    this.vaultCheckpoint = new VaultCheckpoint(this.app);
+    this.toolExecutor = new ToolExecutor(this.vaultCheckpoint);
 
     // Skills: bootstrap default skills on first run
     const skillsDir = this.settings.skillsDirectory.trim() || SkillLoader.defaultDir();
@@ -271,6 +275,8 @@ export default class LLMAssistantPlugin extends Plugin {
       new ListSkillsTool(),
       new ReadSkillTool(),
       new SearchSkillsTool(),
+      new ListFileHistoryTool(),
+      new RestoreFileVersionTool(),
     ];
     tools.forEach(tool => this.toolExecutor.register(tool));
     void toolContext;
@@ -286,6 +292,7 @@ export default class LLMAssistantPlugin extends Plugin {
       provider: this.provider ?? undefined,
       settings: this.settings,
       skillLoader: this.skillLoader,
+      vaultCheckpoint: this.vaultCheckpoint,
     };
   }
 
