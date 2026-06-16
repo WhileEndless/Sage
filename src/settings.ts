@@ -80,4 +80,7 @@ export const DEFAULT_SETTINGS: LLMAssistantSettings = {
   thinkingBudget: 0,  // 0 = otomatik (model karar verir)
   skillsEnabled: true,
   skillsDirectory: '', // empty = use SkillLoader.defaultDir()
+  mcpEnabled: true,
+  mcpServers: {},
+  mcpDisabledTools: [],
 };

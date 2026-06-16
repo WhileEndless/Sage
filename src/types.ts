@@ -166,5 +166,9 @@ export interface LLMAssistantSettings {
   showThinking: boolean;
   thinkingBudget: number;
   skillsEnabled: boolean;
-  skillsDirectory: string; // -1=kapalı, 0=otomatik, >0=token limiti
+  skillsDirectory: string;
+  mcpEnabled: boolean;
+  mcpServers: Record<string, import('./mcp/types').McpServerConfig>;
+  /** "server::tool" entries the user has disabled per-tool */
+  mcpDisabledTools: string[]; // -1=kapalı, 0=otomatik, >0=token limiti
 }

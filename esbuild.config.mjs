@@ -14,6 +14,7 @@ const context = await esbuild.context({
     "fs/promises",
     "path",
     "os",
+    "events",
     "@codemirror/autocomplete",
     "@codemirror/collab",
     "@codemirror/commands",
