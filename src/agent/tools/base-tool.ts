@@ -7,13 +7,16 @@ import type { StyleProfileAnalyzer } from '../style-profile';
 import type { LLMProvider } from '../../api/base';
 import type { SkillLoader } from '../../skills/loader';
 import type { VaultCheckpoint } from '../vault-checkpoint';
+import type { McpManager } from '../../mcp/manager';
 
 export interface ToolDefinition {
   name: string;
   description: string;
+  /** JSON Schema object. Built-in tools use the narrow shape; MCP tools pass
+   *  through sanitized server schemas that may have richer property types. */
   parameters: {
     type: 'object';
-    properties: Record<string, { type: string; description: string; enum?: string[] }>;
+    properties: Record<string, unknown>;
     required?: string[];
   };
 }
@@ -28,6 +31,7 @@ export interface ToolContext {
   settings: LLMAssistantSettings;
   skillLoader: SkillLoader;
   vaultCheckpoint: VaultCheckpoint;
+  mcpManager: McpManager;
 }
 
 export abstract class BaseTool {

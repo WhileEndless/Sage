@@ -13,6 +13,23 @@ export class ToolExecutor {
     this.tools.set(tool.definition.name, tool);
   }
 
+  unregister(name: string): void {
+    this.tools.delete(name);
+  }
+
+  /** Replace all tools matching a name prefix with the new list. Used by
+   *  MCP integration to refresh tools when servers come/go or change. */
+  replaceByPrefix(prefix: string, newTools: BaseTool[]): void {
+    for (const name of [...this.tools.keys()]) {
+      if (name.startsWith(prefix)) this.tools.delete(name);
+    }
+    for (const t of newTools) this.tools.set(t.definition.name, t);
+  }
+
+  hasTool(name: string): boolean {
+    return this.tools.has(name);
+  }
+
   getDefinitions(): object[] {
     return [...this.tools.values()].map(tool => ({
       type: 'function',

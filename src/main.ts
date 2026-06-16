@@ -48,6 +48,8 @@ import { SearchSkillsTool } from './agent/tools/search-skills';
 import { ListFileHistoryTool } from './agent/tools/list-file-history';
 import { RestoreFileVersionTool } from './agent/tools/restore-file-version';
 import { SkillLoader } from './skills/loader';
+import { McpManager } from './mcp/manager';
+import { McpToolAdapter } from './mcp/tool-adapter';
 import { ChatView, CHAT_VIEW_TYPE, type ChatViewDeps } from './ui/chat-view';
 import { LLMSettingsTab } from './ui/settings-tab';
 import { StatusBarManager } from './ui/status-bar';
@@ -83,6 +85,7 @@ export default class LLMAssistantPlugin extends Plugin {
   toolExecutor!: ToolExecutor;
   skillLoader!: SkillLoader;
   vaultCheckpoint!: VaultCheckpoint;
+  mcpManager!: McpManager;
 
   private stopIndexerWatcher: (() => void) | null = null;
   private pluginData: PluginData | null = null;
@@ -170,6 +173,19 @@ export default class LLMAssistantPlugin extends Plugin {
     }
     this.registerTools();
 
+    // ── MCP servers ──────────────────────────────────────────────────
+    this.mcpManager = new McpManager();
+    this.mcpManager.loadDisabledTools(this.settings.mcpDisabledTools ?? []);
+    this.mcpManager.on('tools_changed', () => this.refreshMcpTools());
+    this.mcpManager.on('state_changed', () => {
+      // Persist disabled-tool list whenever state changes
+      this.settings.mcpDisabledTools = this.mcpManager.getDisabledTools();
+      void this.savePluginData();
+    });
+    if (this.settings.mcpEnabled) {
+      void this.mcpManager.syncConfig(this.settings.mcpServers ?? {});
+    }
+
     // Chat view
     this.registerView(CHAT_VIEW_TYPE, leaf => new ChatView(leaf, this.buildChatViewDeps()));
 
@@ -242,7 +258,27 @@ export default class LLMAssistantPlugin extends Plugin {
 
   async onunload(): Promise<void> {
     this.stopIndexerWatcher?.();
+    await this.mcpManager?.shutdownAll();
     await this.savePluginData();
+  }
+
+  private refreshMcpTools(): void {
+    if (!this.toolExecutor || !this.mcpManager) return;
+    const tools = this.mcpManager.getAllEnabledTools();
+    const adapters = tools.map(t => new McpToolAdapter(t));
+    this.toolExecutor.replaceByPrefix('mcp__', adapters);
+  }
+
+  /** Public — called from settings UI after config changes */
+  async applyMcpConfig(): Promise<void> {
+    if (!this.mcpManager) return;
+    this.mcpManager.loadDisabledTools(this.settings.mcpDisabledTools ?? []);
+    if (this.settings.mcpEnabled) {
+      await this.mcpManager.syncConfig(this.settings.mcpServers ?? {});
+    } else {
+      await this.mcpManager.shutdownAll();
+      this.refreshMcpTools();
+    }
   }
 
   private registerTools(): void {
@@ -293,6 +329,7 @@ export default class LLMAssistantPlugin extends Plugin {
       settings: this.settings,
       skillLoader: this.skillLoader,
       vaultCheckpoint: this.vaultCheckpoint,
+      mcpManager: this.mcpManager,
     };
   }
 
