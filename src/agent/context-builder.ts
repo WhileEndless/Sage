@@ -30,12 +30,18 @@ export class ContextBuilder {
     // Skills — show a condensed catalog so the model knows what's available
     // without an extra round-trip. Full body is fetched via read_skill.
     if (settings.skillsEnabled && skills.length > 0) {
-      const lines = skills.slice(0, 30).map(s => `- ${s.name} — ${s.description}`);
+      const lines = skills.slice(0, 30).map(s => {
+        const triggerHint = s.triggers && s.triggers.length > 0
+          ? ` (anahtar: ${s.triggers.slice(0, 4).join(', ')})`
+          : '';
+        return `- ${s.name} — ${s.description}${triggerHint}`;
+      });
       parts.push(
-        `\n[Beceriler — Tekrarlayan görevler için yönergeler]\n` +
+        `\n[Skills — Tekrarlayan görevler için hazır yönergeler]\n` +
         lines.join('\n') +
-        `\n\nKullanım: Bir görev burada listelenen bir beceriye uyuyorsa, ` +
-        `önce read_skill(name="<ad>") ile yönergeyi yükle, sonra ona göre yanıtla.`,
+        `\n\nKullanım: Kullanıcının isteği bir skill'in anahtar kelimelerine uyuyorsa ` +
+        `(örn. "özetle" → summarize), önce read_skill(name="<ad>") ile yönergeyi yükle, ` +
+        `sonra ona göre yanıtla. Çok sayıda skill varsa search_skills ile filtrele.`,
       );
     }
 

@@ -534,6 +534,39 @@ export class ChatView extends ItemView {
 
     const systemPrompt = contextBuilder.buildSystemPrompt(settings, memEntries, styleHints, activeFile, cursorInfo, skills);
 
+    // ── Skill trigger detection — suggestion only, AI decides ──
+    // We scan the latest user message for words matching any skill's `triggers`
+    // list. When matches are found, we inject a SUGGESTION block listing which
+    // skills look relevant and WHY (which trigger word fired). The LLM still
+    // chooses whether to actually call read_skill and apply the instruction.
+    let triggeredSkillBlock = '';
+    if (settings.skillsEnabled) {
+      try {
+        const thread0 = memory.getActiveThread();
+        const lastUser0 = [...thread0.messages].reverse().find(m => m.role === 'user');
+        const userText =
+          typeof lastUser0?.content === 'string'
+            ? lastUser0.content
+            : ((lastUser0?.content as ContentPart[])?.find(p => p.type === 'text') as TextPart | undefined)?.text ?? '';
+        if (userText) {
+          const matches = await toolContext.skillLoader.detectTriggers(userText);
+          if (matches.length > 0) {
+            const lines = matches.slice(0, 5).map(m => {
+              const hits = m.matchedTriggers.map(t => `"${t}"`).join(', ');
+              return `- **${m.skill.name}** — ${m.skill.description}\n  (tetikleyen: ${hits})`;
+            });
+            triggeredSkillBlock =
+              `\n[Önerilen Skill'ler]\n` +
+              `Kullanıcı mesajında bazı anahtar kelimeler tespit edildi. ` +
+              `Aşağıdaki skill'ler bu göreve uygun OLABİLİR — değerlendir, ` +
+              `gerekliyse read_skill(name="<ad>") ile yönergeyi yükle ve uygula. ` +
+              `Eşleşme alakasızsa görmezden gel:\n\n` +
+              lines.join('\n');
+          }
+        }
+      } catch { /* non-fatal */ }
+    }
+
     let ragContext = '';
     if (this.useRag && settings.ragEnabled) {
       const thread = memory.getActiveThread();
@@ -553,10 +586,14 @@ export class ChatView extends ItemView {
       }
     }
 
+    const combinedSystem = [systemPrompt, ragContext, triggeredSkillBlock]
+      .filter(Boolean)
+      .join('\n\n');
+
     const systemMessages: ChatMessage[] = [{
       id: 'system',
       role: 'system',
-      content: ragContext ? `${systemPrompt}\n\n${ragContext}` : systemPrompt,
+      content: combinedSystem,
       timestamp: Date.now(),
     }];
 

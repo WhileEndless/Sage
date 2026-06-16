@@ -7,11 +7,17 @@ export interface SkillMeta {
   name: string;
   description: string;
   tags: string[];
+  triggers: string[];
   filename: string;
 }
 
 export interface Skill extends SkillMeta {
   body: string;
+}
+
+export interface SkillTriggerMatch {
+  skill: SkillMeta;
+  matchedTriggers: string[];
 }
 
 export class SkillLoader {
@@ -71,7 +77,9 @@ export class SkillLoader {
 
   async list(): Promise<SkillMeta[]> {
     const all = await this.loadAll();
-    return all.map(({ name, description, tags, filename }) => ({ name, description, tags, filename }));
+    return all.map(({ name, description, tags, triggers, filename }) => ({
+      name, description, tags, triggers, filename,
+    }));
   }
 
   async read(nameOrFilename: string): Promise<Skill | null> {
@@ -90,10 +98,50 @@ export class SkillLoader {
         return (
           s.name.toLowerCase().includes(q) ||
           s.description.toLowerCase().includes(q) ||
-          s.tags.some(x => x.toLowerCase().includes(q))
+          s.tags.some(x => x.toLowerCase().includes(q)) ||
+          s.triggers.some(x => x.toLowerCase().includes(q))
         );
       })
-      .map(({ name, description, tags, filename }) => ({ name, description, tags, filename }));
+      .map(({ name, description, tags, triggers, filename }) => ({
+        name, description, tags, triggers, filename,
+      }));
+  }
+
+  /**
+   * Detect skills whose trigger phrases appear in the given text.
+   * Returns the matched skill metadata + which trigger(s) hit — so the caller
+   * can surface a "şu kelime → şu skill" suggestion to the LLM. Decision to
+   * actually invoke the skill stays with the LLM (it calls read_skill).
+   *
+   * Triggers shorter than 3 characters are ignored to avoid noise.
+   */
+  async detectTriggers(text: string): Promise<SkillTriggerMatch[]> {
+    if (!text) return [];
+    const all = await this.loadAll();
+    const results: SkillTriggerMatch[] = [];
+    for (const skill of all) {
+      const hits: string[] = [];
+      for (const trigger of skill.triggers) {
+        const t = trigger?.trim();
+        if (!t || t.length < 3) continue;
+        // Word-boundary match — case-insensitive, handles Turkish/English equally
+        const re = new RegExp(`\\b${escapeRegex(t)}`, 'i');
+        if (re.test(text)) hits.push(t);
+      }
+      if (hits.length > 0) {
+        results.push({
+          skill: {
+            name: skill.name,
+            description: skill.description,
+            tags: skill.tags,
+            triggers: skill.triggers,
+            filename: skill.filename,
+          },
+          matchedTriggers: hits,
+        });
+      }
+    }
+    return results;
   }
 
   invalidate(): void {
@@ -153,6 +201,11 @@ function parseFrontmatter(raw: string, filename: string): Skill | null {
   const name = typeof meta.name === 'string' ? meta.name : filename.replace(/\.md$/, '');
   const description = typeof meta.description === 'string' ? meta.description : '';
   const tags = Array.isArray(meta.tags) ? meta.tags : [];
+  const triggers = Array.isArray(meta.triggers) ? meta.triggers : [];
 
-  return { name, description, tags, body: body.trim(), filename };
+  return { name, description, tags, triggers, body: body.trim(), filename };
+}
+
+function escapeRegex(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }

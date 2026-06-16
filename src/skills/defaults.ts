@@ -13,6 +13,7 @@ export const DEFAULT_SKILLS: DefaultSkill[] = [
 name: summarize
 description: Bir metni veya notu kısa, yapılandırılmış şekilde özetler
 tags: [yazma, özet, analiz]
+triggers: [özetle, özet, özetler misin, kısalt, ana fikir, summary, summarize, tldr, kısaca]
 ---
 
 # Metin Özetleme
@@ -54,6 +55,7 @@ Ne zaman kullan: Kullanıcı uzun bir not, makale veya seçimi "özetle", "kısa
 name: extract-tasks
 description: Bir notdan eylem maddeleri / yapılacaklar listesi çıkarır
 tags: [görev, planlama, productivity]
+triggers: [görev çıkar, todo, yapılacak, eylem çıkar, action item, task list, görevleri listele]
 ---
 
 # Görev Çıkarma
@@ -88,6 +90,7 @@ Ne zaman kullan: Kullanıcı toplantı notu, beyin fırtınası veya plan doküm
 name: rewrite-formal
 description: Bir metni daha resmi, profesyonel bir tona dönüştürür
 tags: [yazma, ton, editöryal]
+triggers: [resmileştir, resmi yap, kurumsal yap, profesyonelleştir, formal hale getir, ton değiştir]
 ---
 
 # Resmi Tona Dönüştürme
@@ -117,6 +120,7 @@ Ne zaman kullan: Kullanıcı bir e-posta, rapor cümlesi veya not paragrafını 
 name: translate
 description: Metin çevirisi (varsayılan: Türkçe ↔ İngilizce)
 tags: [çeviri, dil]
+triggers: [çevir, tercüme, translate, ingilizceye, türkçeye, çevirir misin, çevirebilir]
 ---
 
 # Çeviri Yönergesi
@@ -148,6 +152,7 @@ Sadece çeviri. Açıklama, başlık veya "İşte çeviri:" gibi giriş cümlesi
 name: compare-notes
 description: İki veya daha fazla notu karşılaştırır, ortak / farklı noktaları çıkarır
 tags: [analiz, karşılaştırma]
+triggers: [karşılaştır, kıyasla, fark nedir, ortak noktalar, farklı yön, compare]
 ---
 
 # Not Karşılaştırma
@@ -190,6 +195,7 @@ Tek paragraf — hangisi neyin için daha uygun, veya birleştirilmeleri öneril
 name: outline-from-notes
 description: Birden fazla notdan birleştirilmiş bir taslak/iskelet üretir
 tags: [yazma, taslak, planlama]
+triggers: [taslak çıkar, iskelet, outline, taslak oluştur, ana hat, plan oluştur]
 ---
 
 # Notlardan Taslak Çıkarma
