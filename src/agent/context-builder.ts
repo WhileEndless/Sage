@@ -65,26 +65,32 @@ export class ContextBuilder {
       );
     }
 
-    // Thinking budget — soft control via system prompt + model-specific tokens.
-    // Hard caps are not enforceable on LM Studio/Ollama OpenAI-compatible endpoints;
-    // this is best-effort guidance the model may or may not honor.
+    // Thinking budget is now sent as a separate trailing system reminder per turn —
+    // see ChatView.runAssistantTurn. Keeping it out of the main prompt prevents
+    // model from latching onto an outdated budget across turns.
+
+    return parts.join('\n');
+  }
+
+  /** Build the per-turn trailing system reminder (budget + intent hint). */
+  buildTrailingReminder(settings: LLMAssistantSettings): string {
+    const lines: string[] = [];
+
     if (settings.thinkingBudget === -1) {
-      parts.push(
-        '\n[ÖNEMLİ: Düşünme KAPALI] /no_think\n' +
-        '<think> bloğu açma. Reasoning yapma. Tool gerekli ise doğrudan çağır, ' +
-        'yanıt gerekli ise doğrudan yaz. Hiçbir koşulda düşünce zinciri üretme.',
+      lines.push(
+        '[Hatırlatma] Düşünme KAPALI. <think> bloğu açma, reasoning yapma. ' +
+        'Tool gerekiyorsa doğrudan çağır, yanıt gerekiyorsa doğrudan yaz. /no_think',
       );
     } else if (settings.thinkingBudget > 0) {
       const approxWords = Math.round(settings.thinkingBudget / 4);
-      parts.push(
-        `\n[Düşünme bütçesi: ~${settings.thinkingBudget} token / ~${approxWords} kelime]\n` +
-        `Düşünce zincirini KISA tut: maksimum ${approxWords} kelime. ` +
-        `Önceki turlardaki düşüncelerini tekrar etme. ` +
-        `Bütçe aşılırsa düşünmeyi hemen kes ve yanıta geç.`,
+      lines.push(
+        `[Hatırlatma] Bu yanıt için düşünme bütçen ~${settings.thinkingBudget} token ` +
+        `(~${approxWords} kelime). Önceki turlardaki reasoning'i tekrar etme. ` +
+        `Bütçe dolarsa düşünmeyi hemen kes ve yanıta geç.`,
       );
     }
 
-    return parts.join('\n');
+    return lines.join('\n');
   }
 
   buildRAGContext(chunks: Array<VaultChunk & { score: number }>): string {

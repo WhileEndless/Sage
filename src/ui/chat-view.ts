@@ -621,10 +621,37 @@ export class ChatView extends ItemView {
 
     const thread = memory.getActiveThread();
     const historyMessages = thread.messages.filter(m => m.role !== 'system');
-    const allMessages = contextBuilder.trimMessages(
+    let allMessages = contextBuilder.trimMessages(
       [...systemMessages, ...historyMessages],
       settings.maxTokens * 2,
     );
+
+    // ── Trailing per-turn reminder ───────────────────────────────
+    // Hidden system note inserted right before the last user message.
+    // Carries the thinking-budget reminder so the model sees it FRESH
+    // each turn (not buried 8k tokens up in the main system prompt).
+    const reminderText = contextBuilder.buildTrailingReminder(settings);
+    if (reminderText) {
+      let lastUserIdx = -1;
+      for (let i = allMessages.length - 1; i >= 0; i--) {
+        if (allMessages[i].role === 'user') { lastUserIdx = i; break; }
+      }
+      const reminderMsg: ChatMessage = {
+        id: 'reminder',
+        role: 'system',
+        content: reminderText,
+        timestamp: Date.now(),
+      };
+      if (lastUserIdx >= 0) {
+        allMessages = [
+          ...allMessages.slice(0, lastUserIdx),
+          reminderMsg,
+          ...allMessages.slice(lastUserIdx),
+        ];
+      } else {
+        allMessages = [...allMessages, reminderMsg];
+      }
+    }
 
     // Loading indicator (3 dots)
     const loadingEl = this.messageContainer.createEl('div', { cls: 'llm-loading' });
