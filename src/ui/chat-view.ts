@@ -176,7 +176,12 @@ export class ChatView extends ItemView {
     const inputFooter = inputWrap.createEl('div', { cls: 'llm-input-footer' });
 
     const footerLeft = inputFooter.createEl('div', { cls: 'llm-footer-left' });
-    this.tokenCountEl = footerLeft.createEl('div', { cls: 'llm-token-count', attr: { title: 'Tahmini bağlam token kullanımı' } });
+
+    // Context usage indicator: progress bar + label
+    const ctxWrap = footerLeft.createEl('div', { cls: 'llm-ctx-wrap' });
+    const ctxBarOuter = ctxWrap.createEl('div', { cls: 'llm-ctx-bar' });
+    ctxBarOuter.createEl('div', { cls: 'llm-ctx-bar-fill' });
+    this.tokenCountEl = ctxWrap.createEl('div', { cls: 'llm-token-count', attr: { title: 'Tahmini bağlam token kullanımı' } });
     this.streamingStatEl = footerLeft.createEl('div', { cls: 'llm-streaming-stat' });
     this.updateTokenCount();
 
@@ -471,18 +476,28 @@ export class ChatView extends ItemView {
     const maxTokens = this.deps.settings.maxTokens;
     const ratio = totalTokens / maxTokens;
 
-    let colorClass = 'llm-token-green';
-    if (ratio >= 0.95) colorClass = 'llm-token-red';
-    else if (ratio >= 0.80) colorClass = 'llm-token-yellow';
+    let level: 'ok' | 'warn' | 'crit' = 'ok';
+    if (ratio >= 0.95) level = 'crit';
+    else if (ratio >= 0.80) level = 'warn';
 
     const pct = Math.min(999, Math.round(ratio * 100));
-    this.tokenCountEl.textContent =
-      `~${totalTokens.toLocaleString()} / ${maxTokens.toLocaleString()} tok · %${pct}`;
+    const fmtK = (n: number) => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'k' : String(n);
+
+    this.tokenCountEl.textContent = `Context · ${fmtK(totalTokens)} / ${fmtK(maxTokens)}  ·  %${pct}`;
     this.tokenCountEl.setAttribute(
       'title',
-      `Bağlam: ${totalTokens.toLocaleString()} token kullanılıyor / ${maxTokens.toLocaleString()} token sınır (%${pct})`,
+      `Bağlam kullanımı:\n${totalTokens.toLocaleString()} token kullanıldı\n${maxTokens.toLocaleString()} token sınır\n%${pct} dolu`,
     );
-    this.tokenCountEl.className = `llm-token-count ${colorClass}`;
+    this.tokenCountEl.className = `llm-token-count llm-ctx-${level}`;
+
+    // Update progress bar fill
+    const fill = this.containerEl.querySelector('.llm-ctx-bar-fill') as HTMLElement | null;
+    if (fill) {
+      fill.style.width = Math.min(100, ratio * 100) + '%';
+      fill.dataset.level = level;
+    }
+    const bar = this.containerEl.querySelector('.llm-ctx-bar') as HTMLElement | null;
+    if (bar) bar.dataset.level = level;
   }
 
   // ── Send ───────────────────────────────────────────────────────────
@@ -852,8 +867,8 @@ export class ChatView extends ItemView {
         },
         ctrl.signal,
         0.3,
-        50,
-        -1, // no thinking needed for naming
+        400, // bolca yer — reasoning modeller düşünüp sonra yazsa bile yetsin
+        -1,  // thinking disabled (Qwen3 honors; others may ignore but harmless)
       );
       // Strip <think>...</think> blocks — only keep the actual response
       const { response: nameResponse } = parseThinkingContent(name.trim());
@@ -869,10 +884,9 @@ export class ChatView extends ItemView {
         if (this.threadPanelEl?.hasClass('open')) {
           this.buildThreadPanel(this.threadPanelEl);
         }
-      } else {
-        // Even if generation failed, mark as attempted so we don't retry every turn
-        await this.deps.memory.renameThread(thread.id, thread.name, { auto: true });
       }
+      // If empty/short: do NOT mark as attempted — let next turn retry.
+      // (Previous behavior killed all future attempts after one failure.)
     } catch {
       // Non-fatal
     }
