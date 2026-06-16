@@ -1,6 +1,5 @@
 import { MarkdownRenderer, setIcon, type App, type Component } from 'obsidian';
 import type { ChatMessage, ContentPart } from '../types';
-import { t } from '../i18n';
 
 const TOOL_ICONS: Record<string, string> = {
   read_note:         'file-text',
@@ -218,15 +217,6 @@ export class ChatMessageRenderer {
 
     const bubble = el.createEl('div', { cls: 'llm-bubble llm-streaming' });
 
-    const actions = el.createEl('div', { cls: 'llm-message-actions' });
-    const copyBtn = actions.createEl('button', { cls: 'llm-action-btn' });
-    const copyIcon = copyBtn.createEl('span');
-    setIcon(copyIcon, 'copy');
-    copyBtn.createEl('span', { text: 'Kopyala' });
-    copyBtn.addEventListener('click', async () => {
-      await navigator.clipboard.writeText(bubble.textContent ?? '');
-    });
-
     return { el, thinkEl, thinkBody, bubble };
   }
 
@@ -262,9 +252,9 @@ export class ChatMessageRenderer {
 
     const el = container.createEl('div', { cls: `llm-message llm-message-${message.role}` });
 
-    // Thinking block for assistant messages (from history)
+    // Thinking block for assistant messages (from history) — open by default
     if (message.role === 'assistant' && message.thinking) {
-      buildThinkBlock(el, message.thinking, false);
+      buildThinkBlock(el, message.thinking, true);
     }
 
     const bubble = el.createEl('div', { cls: 'llm-bubble' });
@@ -287,43 +277,6 @@ export class ChatMessageRenderer {
           img.src = part.image_url.url;
         }
       }
-    }
-
-    if (message.role === 'assistant') {
-      const actions = el.createEl('div', { cls: 'llm-message-actions' });
-      const copyBtn = actions.createEl('button', { cls: 'llm-action-btn' });
-      const copyIcon = copyBtn.createEl('span');
-      setIcon(copyIcon, 'copy');
-      copyBtn.createEl('span', { text: t('copyMessage') });
-      copyBtn.addEventListener('click', async () => {
-        const text =
-          typeof message.content === 'string'
-            ? message.content
-            : (message.content as ContentPart[])
-                .filter(p => p.type === 'text')
-                .map(p => (p as { type: 'text'; text: string }).text)
-                .join('\n');
-        await navigator.clipboard.writeText(text);
-      });
-    }
-
-    if (message.role === 'user') {
-      const actions = el.createEl('div', { cls: 'llm-message-actions' });
-      actions.style.alignSelf = 'flex-end';
-      const copyBtn = actions.createEl('button', { cls: 'llm-action-btn' });
-      const copyIcon = copyBtn.createEl('span');
-      setIcon(copyIcon, 'copy');
-      copyBtn.createEl('span', { text: 'Kopyala' });
-      copyBtn.addEventListener('click', async () => {
-        const text =
-          typeof message.content === 'string'
-            ? message.content
-            : (message.content as ContentPart[])
-                .filter(p => p.type === 'text')
-                .map(p => (p as { type: 'text'; text: string }).text)
-                .join('\n');
-        await navigator.clipboard.writeText(text);
-      });
     }
 
     return el;

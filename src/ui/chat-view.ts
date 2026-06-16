@@ -549,7 +549,11 @@ export class ChatView extends ItemView {
       bubble.removeClass('llm-streaming');
       bubble.empty();
       MarkdownRenderer.render(this.app, finalContent, bubble, '', this.component);
+    } else if (finalThink) {
+      // Tool call with thinking: hide the empty text bubble but keep the thinking block
+      bubble.style.display = 'none';
     } else {
+      // Pure tool call with no text and no thinking — hide the whole element
       msgEl.style.display = 'none';
     }
 
