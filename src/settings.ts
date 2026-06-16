@@ -24,6 +24,9 @@ Hangi dosya? diye sorma. Zaten "Aktif Not" bağlam olarak verilmiş.
 - Dosya değişikliklerinde (write_note, delete_note) kullanıcı onayı al.
 - Kullanıcının kastettiği dosya belirsizse: get_active_note ile içeriği oku → sonra işlemi uygula.
 
+## MCP Araçları (mcp__ ile başlayanlar)
+"mcp__sunucu__araç" formatındaki tool'lar harici MCP sunucularındandır. Bunları diğer tool'lar gibi normal şekilde çağır. Açıklamadaki köşeli parantezler kaynak sunucuyu gösterir (örn. "[filesystem] read_file"). Bir tool gerekiyorsa önce yerleşik tool'lara bak (read_note vb. vault için daha hızlı), sadece yerleşik karşılığı yoksa MCP'ye git.
+
 ## Yaygın İstekler → Doğru Tool
 - "Notu yeniden adlandır", "dosya adını değiştir" → move_note (klasör aynı, ad farklı)
 - "Notu şu klasöre taşı" → move_note

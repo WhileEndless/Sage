@@ -778,7 +778,19 @@ export class ChatView extends ItemView {
     await memory.addMessage({ ...assistantMsg });
 
     if (pendingToolCalls.size > 0) {
-      for (const [id, tc] of pendingToolCalls) {
+      // Dedupe by (name, normalized-args) — Gemma 4 on LM Studio sometimes emits
+      // the same tool call twice with different IDs (bug lmstudio #1756).
+      const seen = new Set<string>();
+      const dedupedEntries = [...pendingToolCalls.entries()].filter(([, tc]) => {
+        let normArgs = tc.args;
+        try { normArgs = JSON.stringify(JSON.parse(tc.args)); } catch { /* keep raw */ }
+        const key = `${tc.name}::${normArgs}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+
+      for (const [id, tc] of dedupedEntries) {
         const toolBlockEl = ChatMessageRenderer.renderToolBlock(
           this.messageContainer, tc.name, tc.args, null,
         );
