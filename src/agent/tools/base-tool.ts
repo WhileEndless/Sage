@@ -1,0 +1,50 @@
+import type { App } from 'obsidian';
+import type { LLMAssistantSettings, OperationType } from '../../types';
+import type { PermissionManager } from '../../permissions/permission-manager';
+import type { ApprovalQueue } from '../../permissions/approval-queue';
+import type { UserMemory } from '../user-memory';
+import type { StyleProfileAnalyzer } from '../style-profile';
+import type { LLMProvider } from '../../api/base';
+
+export interface ToolDefinition {
+  name: string;
+  description: string;
+  parameters: {
+    type: 'object';
+    properties: Record<string, { type: string; description: string; enum?: string[] }>;
+    required?: string[];
+  };
+}
+
+export interface ToolContext {
+  app: App;
+  permissionManager: PermissionManager;
+  approvalQueue: ApprovalQueue;
+  userMemory: UserMemory;
+  styleProfile: StyleProfileAnalyzer;
+  provider?: LLMProvider;
+  settings: LLMAssistantSettings;
+}
+
+export abstract class BaseTool {
+  abstract readonly definition: ToolDefinition;
+  abstract execute(args: unknown, context: ToolContext): Promise<string>;
+
+  protected async checkPermission(
+    path: string,
+    operation: OperationType,
+    context: ToolContext,
+  ): Promise<{ allowed: boolean; reason?: string }> {
+    const mode = await context.permissionManager.check(path, operation);
+    if (mode === 'blocked') return { allowed: false, reason: `${path} için ${operation} işlemi engellendi.` };
+    if (mode === 'read-only' && operation !== 'read') return { allowed: false, reason: `${path} salt okunur.` };
+    return { allowed: true };
+  }
+
+  protected needsApproval(path: string, operation: OperationType, context: ToolContext): boolean {
+    const mode = context.permissionManager.resolveMode(path, operation);
+    if (mode === 'auto') return false;
+    if (mode === 'ask-write' && operation === 'read') return false;
+    return true;
+  }
+}

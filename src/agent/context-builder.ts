@@ -1,0 +1,72 @@
+import type { ChatMessage, LLMAssistantSettings, MemoryEntry, StyleProfile, VaultChunk } from '../types';
+import type { TFile } from 'obsidian';
+
+export class ContextBuilder {
+  buildSystemPrompt(
+    settings: LLMAssistantSettings,
+    memory: MemoryEntry[],
+    styleHints: string,
+    activeFile: TFile | null,
+    cursorInfo: string,
+  ): string {
+    const parts: string[] = [];
+
+    const basePrompt = settings.systemPrompt.trim() ||
+      'Sen bir Obsidian asistanısın. Kısa ve doğrudan Türkçe yanıt ver. Selamlama veya "size nasıl yardımcı olabilirim" kalıpları kullanma. Araçları verimli kullan, aynı notu iki kez okuma.';
+    parts.push(basePrompt);
+
+    const langInstruction = this.buildLangInstruction(settings.llmLanguage);
+    if (langInstruction) parts.push(langInstruction);
+
+    if (memory.length > 0) {
+      const memLines = memory.slice(0, 20).map(e => `- ${e.content}`);
+      parts.push(`\n[Kullanıcı hakkında]\n${memLines.join('\n')}`);
+    }
+
+    if (styleHints) parts.push(`[Yazım tercihleri]\n${styleHints}`);
+
+    if (activeFile) {
+      const mtime = new Date(activeFile.stat.mtime).toLocaleString('tr-TR');
+      parts.push(`[Bağlam] Açık not: ${activeFile.path} (${mtime})${cursorInfo ? ` — imleç: ${cursorInfo}` : ''}`);
+    }
+
+    return parts.join('\n');
+  }
+
+  buildRAGContext(chunks: Array<VaultChunk & { score: number }>): string {
+    if (chunks.length === 0) return '';
+    const lines = ['İlgili notlardan bilgiler:'];
+    for (const chunk of chunks) {
+      const heading = chunk.headingPath.length > 0 ? ` > ${chunk.headingPath.join(' > ')}` : '';
+      lines.push(`\n[${chunk.fileName}${heading}]\n${chunk.content}`);
+    }
+    return lines.join('\n');
+  }
+
+  estimateTokens(text: string): number {
+    return Math.ceil(text.length / 3.5);
+  }
+
+  trimMessages(messages: ChatMessage[], maxTokens: number): ChatMessage[] {
+    const systemMsgs = messages.filter(m => m.role === 'system');
+    const nonSystem = messages.filter(m => m.role !== 'system');
+
+    let total = systemMsgs.reduce((sum, m) => sum + this.estimateTokens(JSON.stringify(m.content)), 0);
+    const kept: ChatMessage[] = [];
+
+    for (let i = nonSystem.length - 1; i >= 0; i--) {
+      const tokens = this.estimateTokens(JSON.stringify(nonSystem[i].content));
+      if (total + tokens > maxTokens) break;
+      kept.unshift(nonSystem[i]);
+      total += tokens;
+    }
+
+    return [...systemMsgs, ...kept];
+  }
+
+  private buildLangInstruction(lang: 'auto' | 'tr' | 'en'): string {
+    if (lang === 'tr') return 'Her zaman Türkçe yanıt ver. Kullanıcı başka dilde yazsa bile Türkçe yanıtla.';
+    if (lang === 'en') return 'Always respond in English.';
+    return '';
+  }
+}

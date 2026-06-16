@@ -1,0 +1,9 @@
+{
+  "id": "obsidian-llm-assistant",
+  "name": "LLM Assistant",
+  "version": "1.0.0",
+  "minAppVersion": "1.4.0",
+  "description": "Local LLM assistant with RAG, permissions, and memory",
+  "author": "ahmetcan",
+  "isDesktopOnly": true
+}
