@@ -1030,6 +1030,69 @@
 }
 .llm-setting-hint { color: var(--text-muted); font-size: 0.85em; margin: 4px 0 8px; font-style: italic; }
 
+/* ── Skill list (settings) ────────────────────────── */
+.llm-skill-list {
+  margin: 16px 0 24px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.llm-skill-list-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background: var(--background-secondary);
+  border-bottom: 1px solid var(--background-modifier-border);
+  font-size: 0.85em;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.llm-skill-list-count {
+  font-weight: 400;
+  font-size: 0.85em;
+  color: var(--text-faint);
+}
+.llm-skill-items {
+  padding: 4px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+.llm-skill-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 12px;
+  border-radius: 7px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.llm-skill-item:last-child { border-bottom: none; }
+.llm-skill-item-name {
+  font-size: 0.85em;
+  font-weight: 600;
+  color: var(--text-normal);
+  font-family: var(--font-monospace);
+}
+.llm-skill-item-desc {
+  font-size: 0.8em;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+.llm-skill-item-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+.llm-skill-tag {
+  font-size: 0.68em;
+  padding: 1px 7px;
+  border-radius: 10px;
+  background: var(--llm-accent-dim, rgba(99, 102, 241, 0.10));
+  color: var(--llm-accent, #6366f1);
+  font-weight: 500;
+}
+
 /* ── Source ref ───────────────────────────────────── */
 .llm-source-ref { color: var(--interactive-accent); cursor: pointer; font-size: 0.8em; text-decoration: underline; }
 .llm-source-ref:hover { opacity: 0.8; }

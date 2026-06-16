@@ -2,6 +2,7 @@ import { App, PluginSettingTab, Setting, Notice } from 'obsidian';
 import type LLMAssistantPlugin from '../main';
 import { t } from '../i18n';
 import type { PermMode } from '../types';
+import { SkillLoader } from '../skills/loader';
 
 export class LLMSettingsTab extends PluginSettingTab {
   private plugin: LLMAssistantPlugin;
@@ -19,12 +20,152 @@ export class LLMSettingsTab extends PluginSettingTab {
     this.renderModelSection(containerEl);
     this.renderLanguageSection(containerEl);
     this.renderSystemPromptSection(containerEl);
+    this.renderSkillsSection(containerEl);
     this.renderRagSection(containerEl);
     this.renderPermissionsSection(containerEl);
     this.renderHttpSection(containerEl);
     this.renderInlineSuggestSection(containerEl);
     this.renderHistorySection(containerEl);
     this.renderMemorySection(containerEl);
+  }
+
+  private renderSkillsSection(el: HTMLElement): void {
+    el.createEl('h2', { text: 'Beceriler (Skills)' });
+
+    const desc = el.createEl('p', { cls: 'llm-setting-hint' });
+    desc.textContent =
+      'Asistanın belirli görevler için kullanacağı yönergeler. Her beceri ' +
+      'bir markdown dosyasıdır; asistan gerektiğinde otomatik yükler. Kendi ' +
+      'becerilerini eklemek için klasöre yeni .md dosyaları koy.';
+
+    new Setting(el)
+      .setName('Beceri sistemi etkin')
+      .setDesc('Kapatılırsa asistan beceri kataloğunu görmez ve becerileri çağıramaz.')
+      .addToggle(t => t
+        .setValue(this.plugin.settings.skillsEnabled)
+        .onChange(async v => {
+          this.plugin.settings.skillsEnabled = v;
+          await this.plugin.saveSettings();
+        }),
+      );
+
+    const dirSetting = new Setting(el)
+      .setName('Beceri klasörü')
+      .setDesc('Boş bırakılırsa: ~/.obsidian-llm-assistant/skills');
+
+    let dirInput: HTMLInputElement;
+    dirSetting.addText(text => {
+      dirInput = text.inputEl;
+      text
+        .setPlaceholder(this.plugin.skillLoader.getDirectory())
+        .setValue(this.plugin.settings.skillsDirectory)
+        .onChange(async v => {
+          this.plugin.settings.skillsDirectory = v.trim();
+          await this.plugin.saveSettings();
+        });
+      text.inputEl.style.width = '320px';
+    });
+
+    dirSetting.addButton(btn => btn
+      .setButtonText('Uygula')
+      .setTooltip('Yeni klasör yolunu kullan')
+      .onClick(async () => {
+        const newDir = this.plugin.settings.skillsDirectory.trim() || SkillLoader.defaultDir();
+        this.plugin.skillLoader.setDirectory(newDir);
+        try {
+          await this.plugin.skillLoader.bootstrap();
+          new Notice('Beceri klasörü güncellendi.');
+        } catch (e) {
+          new Notice('Klasör erişilemedi: ' + String(e));
+        }
+        this.display();
+      }),
+    );
+
+    const actionRow = new Setting(el)
+      .setName('Klasör işlemleri')
+      .setDesc('Beceri dosyalarına erişmek için kısayollar.');
+
+    actionRow.addButton(btn => btn
+      .setButtonText('Klasörü Aç')
+      .onClick(async () => {
+        const dir = this.plugin.skillLoader.getDirectory();
+        try {
+          const w = window as unknown as { require?: (m: string) => { shell?: { openPath: (p: string) => Promise<string> } } };
+          const electron = w.require ? w.require('electron') : null;
+          if (electron && electron.shell && electron.shell.openPath) {
+            await electron.shell.openPath(dir);
+          } else {
+            new Notice('Klasör yolu: ' + dir);
+          }
+        } catch {
+          new Notice('Klasör yolu: ' + dir);
+        }
+      }),
+    );
+
+    actionRow.addButton(btn => btn
+      .setButtonText('Varsayılanları Yenile')
+      .setTooltip('Varsayılan becerileri yeniden yaz (özelleştirdiğin dosyaların üzerine yazar)')
+      .setWarning()
+      .onClick(async () => {
+        if (!window.confirm('Varsayılan beceri dosyaları yeniden yazılacak. Üzerinde değişiklik yaptığın varsayılan dosyalar kaybolacak. Devam edilsin mi?')) return;
+        const n = await this.plugin.skillLoader.resetDefaults();
+        new Notice(`${n} varsayılan beceri yeniden yazıldı.`);
+        this.display();
+      }),
+    );
+
+    actionRow.addButton(btn => btn
+      .setButtonText('Yenile')
+      .setTooltip('Önbelleği temizle ve listeyi yeniden oku')
+      .onClick(async () => {
+        this.plugin.skillLoader.invalidate();
+        new Notice('Beceri listesi yenilendi.');
+        this.display();
+      }),
+    );
+
+    // Skill listesi
+    const listWrap = el.createEl('div', { cls: 'llm-skill-list' });
+    const headerRow = listWrap.createEl('div', { cls: 'llm-skill-list-header' });
+    headerRow.createEl('span', { text: 'Yüklü Beceriler' });
+    const countEl = headerRow.createEl('span', { cls: 'llm-skill-list-count' });
+
+    const listEl = listWrap.createEl('div', { cls: 'llm-skill-items' });
+    listEl.createEl('div', { text: 'Yükleniyor…', cls: 'llm-setting-hint' });
+
+    void (async () => {
+      try {
+        const skills = await this.plugin.skillLoader.list();
+        listEl.empty();
+        countEl.textContent = `${skills.length} adet`;
+        if (skills.length === 0) {
+          listEl.createEl('div', {
+            text: 'Henüz beceri yok. "Varsayılanları Yenile" ile başlat.',
+            cls: 'llm-setting-hint',
+          });
+          return;
+        }
+        for (const s of skills) {
+          const item = listEl.createEl('div', { cls: 'llm-skill-item' });
+          item.createEl('div', { text: s.name, cls: 'llm-skill-item-name' });
+          item.createEl('div', { text: s.description, cls: 'llm-skill-item-desc' });
+          if (s.tags.length) {
+            const tags = item.createEl('div', { cls: 'llm-skill-item-tags' });
+            for (const tag of s.tags) {
+              tags.createEl('span', { text: tag, cls: 'llm-skill-tag' });
+            }
+          }
+        }
+      } catch (e) {
+        listEl.empty();
+        listEl.createEl('div', { text: 'Hata: ' + String(e), cls: 'llm-setting-hint' });
+      }
+    })();
+
+    // Use dirInput to silence "unused" warning if needed
+    void dirInput;
   }
 
   private renderBackendSection(el: HTMLElement): void {
