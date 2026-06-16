@@ -193,9 +193,9 @@ Tek paragraf — hangisi neyin için daha uygun, veya birleştirilmeleri öneril
     filename: 'web-research.md',
     content: `---
 name: web-research
-description: Bir web sayfasını verimli şekilde araştırır — tek seferde indirir, çoklu modlarda işler
-tags: [web, http, araştırma]
-triggers: [şu siteyi, bu sayfayı, web sayfası, url, fetch, indir, makaleyi, https://, http://, linkleri getir, sayfanın linkleri, sayfanın başlığı, meta verisi]
+description: Bir web sayfasını/URL'i indirir, içeriğini farklı modlarda (metin / markdown / linkler / metadata / json) işler; aynı sayfayı yeniden indirmeden cache'ten sorgular
+tags: [web, http, araştırma, link, fetch]
+triggers: [http, https, url, link, site, sayfa, web, fetch, indir, getir, istek, makale, blog, haber, döküman, dokümantasyon, içeriği al, içerik çek, sayfanın, linkleri, meta, başlık, özetler misin, açıklama, og:, bağlantılar]
 ---
 
 # Web Sayfası Araştırma Yönergesi
