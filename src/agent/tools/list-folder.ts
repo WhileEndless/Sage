@@ -4,37 +4,68 @@ import { BaseTool, type ToolDefinition, type ToolContext } from './base-tool';
 export class ListFolderTool extends BaseTool {
   readonly definition: ToolDefinition = {
     name: 'list_folder',
-    description: 'Bir klasörün içeriğini listeler. path boş bırakılırsa kök klasör listelenir.',
+    description:
+      'Bir klasörün içeriğini listeler. ' +
+      'path boş bırakılırsa vault kökü listelenir (tüm notlara genel bakış için idealdir). ' +
+      'recursive=true ile tüm alt klasörler dahil listelenir (en fazla 300 öğe). ' +
+      '"Tüm notlarım", "vault\'ta ne var", "hangi dosyalar var" gibi sorularda path="" ve recursive=true kullan.',
     parameters: {
       type: 'object',
       properties: {
-        path: { type: 'string', description: 'Klasör yolu (boş = kök)' },
+        path: {
+          type: 'string',
+          description: 'Klasör yolu. Boş bırakılırsa kök klasör. Örnek: "Projeler" veya ""',
+        },
+        recursive: {
+          type: 'boolean',
+          description: 'Alt klasörleri de dahil et (varsayılan: false)',
+        },
       },
     },
   };
 
   async execute(args: unknown, context: ToolContext): Promise<string> {
-    const { path = '' } = args as { path?: string };
-    const targetPath = path || '/';
+    const { path = '', recursive = false } = args as { path?: string; recursive?: boolean };
 
     const folder = path
-      ? context.app.vault.getAbstractFileByPath(path) as TFolder | null
+      ? (context.app.vault.getAbstractFileByPath(path) as TFolder | null)
       : context.app.vault.getRoot();
 
-    if (!folder) return `Hata: "${path}" bulunamadı.`;
+    if (!folder || !('children' in folder)) return `Hata: "${path}" klasörü bulunamadı.`;
 
-    const lines: string[] = [`Klasör: ${targetPath || 'Kök'}\n`];
-    for (const child of folder.children) {
-      if ('children' in child) {
-        lines.push(`📁 ${child.name}/`);
-      } else {
-        const f = child as TFile;
-        const mtime = new Date(f.stat.mtime).toLocaleString('tr-TR');
-        const size = (f.stat.size / 1024).toFixed(1);
-        lines.push(`📄 ${f.name} (${size} KB, ${mtime})`);
+    const lines: string[] = [`Klasör: ${path || 'Kök (vault geneli)'}\n`];
+
+    if (recursive) {
+      const allFiles: string[] = [];
+      this.collectFiles(folder as TFolder, '', allFiles, 300);
+      lines.push(...allFiles);
+      lines.push(`\nToplam: ${allFiles.length} öğe`);
+    } else {
+      for (const child of (folder as TFolder).children) {
+        if ('children' in child) {
+          lines.push(`📁 ${child.name}/  (${(child as TFolder).children.length} öğe)`);
+        } else {
+          const f = child as TFile;
+          const size = (f.stat.size / 1024).toFixed(1);
+          lines.push(`📄 ${f.name}  (${size} KB)`);
+        }
       }
+      lines.push(`\nToplam: ${(folder as TFolder).children.length} öğe. Tüm notları görmek için recursive=true kullan.`);
     }
 
     return lines.join('\n');
+  }
+
+  private collectFiles(folder: TFolder, prefix: string, out: string[], max: number): void {
+    if (out.length >= max) return;
+    for (const child of folder.children) {
+      if (out.length >= max) { out.push('… (limit aşıldı, arama için search_vault kullan)'); return; }
+      if ('children' in child) {
+        out.push(`📁 ${prefix}${child.name}/`);
+        this.collectFiles(child as TFolder, `${prefix}${child.name}/`, out, max);
+      } else {
+        out.push(`📄 ${prefix}${(child as TFile).name}`);
+      }
+    }
   }
 }

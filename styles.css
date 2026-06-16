@@ -397,6 +397,12 @@
 .llm-message-assistant .llm-bubble > *:first-child { margin-top: 0 !important; }
 .llm-message-assistant .llm-bubble > *:last-child  { margin-bottom: 0 !important; }
 
+/* Suppress horizontal rules — they look like stray separators between messages */
+.llm-bubble hr,
+.llm-messages hr {
+  display: none !important;
+}
+
 /* Streaming: breathing left border */
 .llm-message-assistant.llm-is-streaming {
   padding-left: 12px;
