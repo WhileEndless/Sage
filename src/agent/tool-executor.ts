@@ -1,7 +1,13 @@
 import type { BaseTool, ToolContext } from './tools/base-tool';
+import type { VaultCheckpoint } from './vault-checkpoint';
 
 export class ToolExecutor {
   private tools = new Map<string, BaseTool>();
+  private checkpoint: VaultCheckpoint | null;
+
+  constructor(checkpoint: VaultCheckpoint | null = null) {
+    this.checkpoint = checkpoint;
+  }
 
   register(tool: BaseTool): void {
     this.tools.set(tool.definition.name, tool);
@@ -27,6 +33,11 @@ export class ToolExecutor {
       args = JSON.parse(argsJson);
     } catch {
       return `Hata: Geçersiz araç argümanları: ${argsJson}`;
+    }
+
+    // Create a vault checkpoint before any mutating operation
+    if (this.checkpoint?.isMutating(name)) {
+      await this.checkpoint.createCheckpoint(name);
     }
 
     try {

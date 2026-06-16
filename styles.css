@@ -407,6 +407,7 @@
   align-self: flex-start;
 }
 .llm-message-assistant:hover .llm-message-actions { display: flex; }
+.llm-message-user:hover .llm-message-actions { display: flex; align-self: flex-end; }
 .llm-action-btn {
   display: flex;
   align-items: center;

@@ -18,6 +18,7 @@ import { UserMemory } from './agent/user-memory';
 import { StyleProfileAnalyzer } from './agent/style-profile';
 import { ContextBuilder } from './agent/context-builder';
 import { ToolExecutor } from './agent/tool-executor';
+import { VaultCheckpoint } from './agent/vault-checkpoint';
 import type { ToolContext } from './agent/tools/base-tool';
 import { ReadNoteTool } from './agent/tools/read-note';
 import { WriteNoteTool } from './agent/tools/write-note';
@@ -141,8 +142,8 @@ export default class LLMAssistantPlugin extends Plugin {
 
     this.contextBuilder = new ContextBuilder();
 
-    // Tool executor
-    this.toolExecutor = new ToolExecutor();
+    // Tool executor (with vault checkpoint support)
+    this.toolExecutor = new ToolExecutor(new VaultCheckpoint(this.app));
     this.registerTools();
 
     // Chat view
