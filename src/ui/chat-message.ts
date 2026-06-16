@@ -261,9 +261,15 @@ export class ChatMessageRenderer {
     app: App,
     component: Component,
   ): HTMLElement {
+    // Tool result message — use saved args if available
     if (message.role === 'tool') {
       const content = typeof message.content === 'string' ? message.content : '';
-      return ChatMessageRenderer.renderToolBlock(container, message.toolName ?? 'tool', '{}', content);
+      return ChatMessageRenderer.renderToolBlock(
+        container,
+        message.toolName ?? 'tool',
+        message.toolArgs ?? '{}',
+        content,
+      );
     }
 
     const el = container.createEl('div', { cls: `llm-message llm-message-${message.role}` });
@@ -292,6 +298,22 @@ export class ChatMessageRenderer {
           const img = bubble.createEl('img', { cls: 'llm-inline-image' });
           img.src = part.image_url.url;
         }
+      }
+    }
+
+    // Gap 2 + 3: mirror the live-stream hiding logic for historical assistant messages
+    if (message.role === 'assistant' && !message.isStreaming) {
+      const hasContent =
+        typeof message.content === 'string'
+          ? message.content.trim().length > 0
+          : (message.content as ContentPart[]).some(
+              p => p.type === 'text' && (p as { type: 'text'; text: string }).text.trim(),
+            );
+      const hasThinking = !!(message.thinking?.trim());
+      if (!hasContent && !hasThinking) {
+        el.style.display = 'none';   // pure tool-call turn: hide the whole row
+      } else if (!hasContent) {
+        bubble.style.display = 'none'; // thinking + tool-call turn: hide only the empty bubble
       }
     }
 

@@ -34,6 +34,7 @@ export interface ChatMessage {
   thinkingMs?: number;
   toolCallId?: string;
   toolName?: string;
+  toolArgs?: string;
   toolCalls?: ToolCall[];
   timestamp: number;
   isStreaming?: boolean;

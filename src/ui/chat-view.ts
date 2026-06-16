@@ -608,6 +608,7 @@ export class ChatView extends ItemView {
           content: result,
           toolCallId: id,
           toolName: tc.name,
+          toolArgs: tc.args,
           timestamp: Date.now(),
         };
         await memory.addMessage(toolMsg);
