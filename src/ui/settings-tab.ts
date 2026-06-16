@@ -3,6 +3,7 @@ import type LLMAssistantPlugin from '../main';
 import { t } from '../i18n';
 import type { PermMode } from '../types';
 import { SkillLoader } from '../skills/loader';
+import { McpSettingsRenderer } from './mcp-settings';
 
 export class LLMSettingsTab extends PluginSettingTab {
   private plugin: LLMAssistantPlugin;
@@ -21,12 +22,19 @@ export class LLMSettingsTab extends PluginSettingTab {
     this.renderLanguageSection(containerEl);
     this.renderSystemPromptSection(containerEl);
     this.renderSkillsSection(containerEl);
+    this.renderMcpSection(containerEl);
     this.renderRagSection(containerEl);
     this.renderPermissionsSection(containerEl);
     this.renderHttpSection(containerEl);
     this.renderInlineSuggestSection(containerEl);
     this.renderHistorySection(containerEl);
     this.renderMemorySection(containerEl);
+  }
+
+  private renderMcpSection(el: HTMLElement): void {
+    const wrap = el.createEl('div', { cls: 'llm-mcp-section' });
+    const renderer = new McpSettingsRenderer(this.app, this.plugin);
+    renderer.render(wrap);
   }
 
   private renderSkillsSection(el: HTMLElement): void {
