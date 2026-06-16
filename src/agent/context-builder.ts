@@ -79,16 +79,15 @@ export class ContextBuilder {
     const isActionRequest = this.detectActionVerb(lastUserText);
 
     if (isActionRequest) {
-      // Action verb detected — push HARD for immediate tool call
       lines.push(
-        '[KRİTİK] Kullanıcı mesajında EYLEM FİİLİ var. Düşünme yasaktır. ' +
-        'Niyet analizi YAPMA. "Looking at...", "The user wants..." YAZMA. ' +
-        'Doğrudan: 1) get_active_note çağır, 2) write_note ile değişikliği uygula, ' +
-        '3) tek cümle yanıt ver. Başka hiçbir şey yapma.',
+        '[Hatırlatma] Eylem isteği. SADECE kullanıcının BAHSETTİĞİ kısmı değiştir — ' +
+        'başka bölüme, başka dosyaya, ilgili gördüğün ek alanlara DOKUNMA. ' +
+        'Talimat eksik veya birden fazla mantıklı yorumu varsa tool çağırma; ' +
+        'tek cümleyle sor, bekle.',
       );
     } else {
       lines.push(
-        '[Hatırlatma] Kısa ve net yanıtla. Niyet açıklamasını uzatma.',
+        '[Hatırlatma] Kısa ve net yanıtla. Düşünce dökümünü yazıya alma.',
       );
     }
 
