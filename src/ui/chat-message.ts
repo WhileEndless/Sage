@@ -85,6 +85,27 @@ function prettyArgs(argsJson: string): string {
   }
 }
 
+function buildThinkBlock(parent: HTMLElement, content: string, openByDefault = false): void {
+  const thinkEl = parent.createEl('div', { cls: 'llm-think-block' });
+  const thinkHeader = thinkEl.createEl('div', { cls: 'llm-think-header' });
+  const iconEl = thinkHeader.createEl('span', { cls: 'llm-think-icon' });
+  setIcon(iconEl, 'sparkles');
+  thinkHeader.createEl('span', { text: 'Düşünce', cls: 'llm-think-label' });
+  const ch = thinkHeader.createEl('span', { cls: 'llm-think-chevron' });
+  setIcon(ch, 'chevron-right');
+  const body = thinkEl.createEl('div', { cls: 'llm-think-body' });
+  body.textContent = content;
+  if (openByDefault) {
+    body.addClass('open');
+    ch.addClass('open');
+  }
+  thinkHeader.addEventListener('click', () => {
+    const open = body.hasClass('open');
+    body.toggleClass('open', !open);
+    ch.toggleClass('open', !open);
+  });
+}
+
 export class ChatMessageRenderer {
   static renderToolBlock(
     container: HTMLElement,
@@ -97,11 +118,8 @@ export class ChatMessageRenderer {
     else block.addClass('llm-tool-done');
 
     const header = block.createEl('div', { cls: 'llm-tool-header' });
-
-    // Status dot
     header.createEl('span', { cls: 'llm-tool-status' });
 
-    // Icon
     const iconEl = header.createEl('span', { cls: 'llm-tool-icon' });
     setIcon(iconEl, toolIcon(name));
 
@@ -160,7 +178,7 @@ export class ChatMessageRenderer {
 
   static createAssistantContainer(
     container: HTMLElement,
-    showThinking: boolean,
+    _showThinking: boolean,
   ): {
     el: HTMLElement;
     thinkEl: HTMLElement | null;
@@ -169,26 +187,22 @@ export class ChatMessageRenderer {
   } {
     const el = container.createEl('div', { cls: 'llm-message llm-message-assistant llm-is-streaming' });
 
-    let thinkEl: HTMLElement | null = null;
-    let thinkBody: HTMLElement | null = null;
+    // Always create thinking block (hidden until content arrives)
+    const thinkEl = el.createEl('div', { cls: 'llm-think-block' });
+    thinkEl.style.display = 'none';
+    const thinkHeader = thinkEl.createEl('div', { cls: 'llm-think-header' });
+    const thinkIconEl = thinkHeader.createEl('span', { cls: 'llm-think-icon' });
+    setIcon(thinkIconEl, 'sparkles');
+    thinkHeader.createEl('span', { text: 'Düşünce', cls: 'llm-think-label' });
+    const ch = thinkHeader.createEl('span', { cls: 'llm-think-chevron' });
+    setIcon(ch, 'chevron-right');
+    const thinkBody = thinkEl.createEl('div', { cls: 'llm-think-body' });
 
-    if (showThinking) {
-      thinkEl = el.createEl('div', { cls: 'llm-think-block' });
-      const thinkHeader = thinkEl.createEl('div', { cls: 'llm-think-header' });
-      const thinkIconEl = thinkHeader.createEl('span', { cls: 'llm-think-icon' });
-      setIcon(thinkIconEl, 'sparkles');
-      thinkHeader.createEl('span', { text: 'Düşünce', cls: 'llm-think-label' });
-      const ch = thinkHeader.createEl('span', { cls: 'llm-think-chevron' });
-      setIcon(ch, 'chevron-right');
-      thinkBody = thinkEl.createEl('div', { cls: 'llm-think-body' });
-      thinkEl.style.display = 'none';
-
-      thinkHeader.addEventListener('click', () => {
-        const open = thinkBody!.hasClass('open');
-        thinkBody!.toggleClass('open', !open);
-        ch.toggleClass('open', !open);
-      });
-    }
+    thinkHeader.addEventListener('click', () => {
+      const open = thinkBody.hasClass('open');
+      thinkBody.toggleClass('open', !open);
+      ch.toggleClass('open', !open);
+    });
 
     const bubble = el.createEl('div', { cls: 'llm-bubble llm-streaming' });
 
@@ -213,6 +227,7 @@ export class ChatMessageRenderer {
     if (!thinkEl || !thinkBody) return;
     thinkEl.style.display = '';
     thinkBody.textContent = thinking;
+    // Auto-open while thinking, collapse when done
     thinkBody.toggleClass('open', inThink);
     thinkEl.querySelector('.llm-think-chevron')?.toggleClass('open', inThink);
   }
@@ -229,6 +244,12 @@ export class ChatMessageRenderer {
     }
 
     const el = container.createEl('div', { cls: `llm-message llm-message-${message.role}` });
+
+    // Thinking block for assistant messages (from history)
+    if (message.role === 'assistant' && message.thinking) {
+      buildThinkBlock(el, message.thinking, false);
+    }
+
     const bubble = el.createEl('div', { cls: 'llm-bubble' });
 
     if (typeof message.content === 'string') {
@@ -289,11 +310,6 @@ export class ChatMessageRenderer {
     }
 
     return el;
-  }
-
-  static updateStreaming(el: HTMLElement, content: string): void {
-    const bubble = el.querySelector('.llm-bubble') as HTMLElement | null;
-    if (bubble) bubble.textContent = content;
   }
 
   static finalizeStreaming(

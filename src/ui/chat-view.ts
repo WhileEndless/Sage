@@ -12,7 +12,6 @@ import type { ToolContext } from '../agent/tools/base-tool';
 import type { VectorStore } from '../rag/vectorstore';
 import type { EmbeddingProvider } from '../rag/embeddings';
 import { VectorSearch } from '../rag/search';
-import { VisionHelper } from '../api/vision';
 
 export const CHAT_VIEW_TYPE = 'llm-assistant-chat';
 
@@ -38,13 +37,12 @@ export class ChatView extends ItemView {
   private stopBtn!: HTMLButtonElement;
   private contextBar!: ContextBar;
   private tokenCountEl!: HTMLElement;
+  private streamingStatEl!: HTMLElement;
   private threadPanelEl: HTMLElement | null = null;
   private headerThreadLabel!: HTMLElement;
+  private activeLoadingEl: HTMLElement | null = null;
 
   private abortController: AbortController | null = null;
-  private addToContextPaths: string[] = [];
-  private includeActiveNote = false;
-  private includeVision = false;
   private useRag = true;
 
   constructor(leaf: WorkspaceLeaf, deps: ChatViewDeps) {
@@ -63,11 +61,11 @@ export class ChatView extends ItemView {
     root.empty();
     root.addClass('llm-chat-root');
 
-    // ── Thread panel (overlay, before header in DOM so z-index works) ────
+    // ── Thread panel (overlay) ─────────────────────────────────────────
     const threadPanel = root.createEl('div', { cls: 'llm-thread-panel' });
     this.threadPanelEl = threadPanel;
 
-    // ── Header ────────────────────────────────────────────────────────────
+    // ── Header ────────────────────────────────────────────────────────
     const header = root.createEl('div', { cls: 'llm-header' });
 
     const headerLeft = header.createEl('div', { cls: 'llm-header-left' });
@@ -114,10 +112,10 @@ export class ChatView extends ItemView {
       }
     });
 
-    // ── Messages ──────────────────────────────────────────────────────────
+    // ── Messages ──────────────────────────────────────────────────────
     this.messageContainer = root.createEl('div', { cls: 'llm-messages' });
 
-    // ── Bottom bar ────────────────────────────────────────────────────────
+    // ── Bottom bar ────────────────────────────────────────────────────
     const bottom = root.createEl('div', { cls: 'llm-bottom' });
 
     const toggleBar = bottom.createEl('div', { cls: 'llm-toggle-bar' });
@@ -127,7 +125,10 @@ export class ChatView extends ItemView {
 
     this.inputEl = inputWrap.createEl('textarea', {
       cls: 'llm-input',
-      attr: { placeholder: 'Mesajını yaz… (Enter: gönder, Shift+Enter: yeni satır)', rows: '2' },
+      attr: {
+        placeholder: 'Mesajını yaz… (Enter: gönder, Shift+Enter: yeni satır)',
+        rows: '2',
+      },
     });
     this.inputEl.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.shiftKey) {
@@ -142,7 +143,10 @@ export class ChatView extends ItemView {
     });
 
     const inputFooter = inputWrap.createEl('div', { cls: 'llm-input-footer' });
-    this.tokenCountEl = inputFooter.createEl('div', { cls: 'llm-token-count' });
+
+    const footerLeft = inputFooter.createEl('div', { cls: 'llm-footer-left' });
+    this.tokenCountEl = footerLeft.createEl('div', { cls: 'llm-token-count', attr: { title: 'Tahmini bağlam token kullanımı' } });
+    this.streamingStatEl = footerLeft.createEl('div', { cls: 'llm-streaming-stat' });
     this.updateTokenCount();
 
     const btnRow = inputFooter.createEl('div', { cls: 'llm-input-btns' });
@@ -168,29 +172,21 @@ export class ChatView extends ItemView {
   }
 
   private buildToggleBar(container: HTMLElement): void {
-    const makeToggle = (
-      icon: string,
-      label: string,
-      initial: boolean,
-      onChange: (v: boolean) => void,
-    ) => {
-      const btn = container.createEl('button', { cls: 'llm-toggle-btn' });
-      if (initial) btn.addClass('llm-toggle-active');
-      const iconEl = btn.createEl('span');
-      setIcon(iconEl, icon);
-      btn.createEl('span', { text: label });
-      btn.addEventListener('click', () => {
-        const active = btn.hasClass('llm-toggle-active');
-        btn.toggleClass('llm-toggle-active', !active);
-        onChange(!active);
-      });
-    };
-    makeToggle('file-text', 'Not',    false, v => { this.includeActiveNote = v; });
-    makeToggle('search',    'Arama',  true,  v => { this.useRag = v; });
-    makeToggle('image',     'Görsel', false, v => { this.includeVision = v; });
+    // Only RAG toggle — AI controls note/image access via tools
+    const ragBtn = container.createEl('button', {
+      cls: 'llm-toggle-btn' + (this.useRag ? ' llm-toggle-active' : ''),
+      attr: { title: 'Vault genelinde ilgili notları otomatik ara ve bağlam olarak ekle' },
+    });
+    const ragIcon = ragBtn.createEl('span');
+    setIcon(ragIcon, 'search');
+    ragBtn.createEl('span', { text: 'Vault araması' });
+    ragBtn.addEventListener('click', () => {
+      this.useRag = !this.useRag;
+      ragBtn.toggleClass('llm-toggle-active', this.useRag);
+    });
   }
 
-  // ── Thread panel ───────────────────────────────────────────────────────
+  // ── Thread panel ───────────────────────────────────────────────────
 
   private buildThreadPanel(panel: HTMLElement): void {
     panel.empty();
@@ -205,19 +201,15 @@ export class ChatView extends ItemView {
     const threads = this.deps.memory.getAllThreads();
     const activeId = this.deps.memory.getActiveThreadId();
 
-    // Newest first
-    const sorted = [...threads].sort((a, b) => b.updatedAt - a.updatedAt);
-
-    for (const thread of sorted) {
+    for (const thread of threads) {
       const item = list.createEl('div', { cls: 'llm-thread-item' });
       if (thread.id === activeId) item.addClass('active');
 
       const main = item.createEl('div', { cls: 'llm-thread-item-main' });
-      main.createEl('div', { text: thread.name, cls: 'llm-thread-item-name' });
+      const nameEl = main.createEl('div', { text: thread.name, cls: 'llm-thread-item-name' });
 
       const row = main.createEl('div', { cls: 'llm-thread-item-row' });
 
-      // Last non-system message as preview
       const lastMsg = [...thread.messages].reverse().find(m => m.role === 'user' || m.role === 'assistant');
       if (lastMsg) {
         const rawPreview =
@@ -245,8 +237,27 @@ export class ChatView extends ItemView {
         this.closeThreadPanel();
       });
 
+      const itemActions = item.createEl('div', { cls: 'llm-thread-item-actions' });
+
+      // Rename button
+      const renameBtn = itemActions.createEl('button', {
+        cls: 'llm-thread-item-del',
+        attr: { title: 'Yeniden adlandır' },
+      });
+      setIcon(renameBtn, 'pencil');
+      renameBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const newName = window.prompt('Sohbet adı:', nameEl.textContent ?? thread.name);
+        if (newName !== null && newName.trim()) {
+          await this.deps.memory.renameThread(thread.id, newName.trim());
+          if (thread.id === activeId) this.updateThreadLabel();
+          this.buildThreadPanel(panel);
+        }
+      });
+
+      // Delete button
       if (threads.length > 1) {
-        const del = item.createEl('button', {
+        const del = itemActions.createEl('button', {
           cls: 'llm-thread-item-del',
           attr: { title: 'Sil' },
         });
@@ -261,7 +272,7 @@ export class ChatView extends ItemView {
       }
     }
 
-    // New thread button at bottom
+    // New thread button
     const newBtn = list.createEl('button', { cls: 'llm-thread-new-btn' });
     const newIconEl = newBtn.createEl('span');
     setIcon(newIconEl, 'plus');
@@ -277,9 +288,7 @@ export class ChatView extends ItemView {
 
   private closeThreadPanel(): void {
     this.threadPanelEl?.removeClass('open');
-    // Also reset chevron
-    const chevron = this.containerEl.querySelector('.llm-thread-btn-chevron');
-    chevron?.removeClass('open');
+    this.containerEl.querySelector('.llm-thread-btn-chevron')?.removeClass('open');
   }
 
   private updateThreadLabel(): void {
@@ -298,7 +307,7 @@ export class ChatView extends ItemView {
     return date.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
   }
 
-  // ── Messages ───────────────────────────────────────────────────────────
+  // ── Messages ───────────────────────────────────────────────────────
 
   private renderMessages(): void {
     this.messageContainer.empty();
@@ -353,11 +362,11 @@ export class ChatView extends ItemView {
     if (ratio >= 0.95) colorClass = 'llm-token-red';
     else if (ratio >= 0.80) colorClass = 'llm-token-yellow';
 
-    this.tokenCountEl.textContent = `~${totalTokens.toLocaleString()} token`;
+    this.tokenCountEl.textContent = `~${totalTokens.toLocaleString()} / ${maxTokens.toLocaleString()} token`;
     this.tokenCountEl.className = `llm-token-count ${colorClass}`;
   }
 
-  // ── Send ───────────────────────────────────────────────────────────────
+  // ── Send ───────────────────────────────────────────────────────────
 
   private async handleSend(): Promise<void> {
     const text = this.inputEl.value.trim();
@@ -370,38 +379,10 @@ export class ChatView extends ItemView {
     this.updateTokenCount();
     this.messageContainer.querySelector('.llm-empty-state')?.remove();
 
-    const contentParts: ContentPart[] = [{ type: 'text', text }];
-
-    if (this.includeActiveNote) {
-      const file = this.app.workspace.getActiveFile();
-      if (file) {
-        const noteContent = await this.app.vault.cachedRead(file);
-        contentParts.push({ type: 'text', text: `\n\n[${file.name}]\n${noteContent}` });
-
-        if (this.includeVision) {
-          const imagePaths = VisionHelper.extractImagePaths(noteContent, this.app, file);
-          for (const imgPath of imagePaths.slice(0, 3)) {
-            const b64 = await VisionHelper.noteImageToBase64(this.app, imgPath);
-            if (b64) contentParts.push({ type: 'image_url', image_url: { url: b64 } });
-          }
-        }
-      }
-    }
-
-    for (const path of this.addToContextPaths) {
-      try {
-        const f = this.app.vault.getAbstractFileByPath(path);
-        if (f && !('children' in f)) {
-          const c = await this.app.vault.cachedRead(f as Parameters<typeof this.app.vault.cachedRead>[0]);
-          contentParts.push({ type: 'text', text: `\n\n[${path}]\n${c}` });
-        }
-      } catch { /* skip */ }
-    }
-
     const userMsg: ChatMessage = {
       id: crypto.randomUUID(),
       role: 'user',
-      content: contentParts.length === 1 ? text : contentParts,
+      content: text,
       timestamp: Date.now(),
     };
 
@@ -461,9 +442,12 @@ export class ChatView extends ItemView {
       settings.maxTokens * 2,
     );
 
-    // Loading indicator (scan beam)
+    // Loading indicator (3 dots)
     const loadingEl = this.messageContainer.createEl('div', { cls: 'llm-loading' });
-    loadingEl.createEl('div', { cls: 'llm-loading-beam' });
+    loadingEl.createEl('span');
+    loadingEl.createEl('span');
+    loadingEl.createEl('span');
+    this.activeLoadingEl = loadingEl;
     this.scrollToBottom();
 
     const { el: msgEl, thinkEl, thinkBody, bubble } =
@@ -472,6 +456,10 @@ export class ChatView extends ItemView {
 
     let accRaw = '';
     let firstChunk = true;
+
+    // Token rate tracking
+    let chunkCount = 0;
+    const streamStart = Date.now();
 
     const tools = toolExecutor.getDefinitions();
     const pendingToolCalls: Map<string, { name: string; args: string }> = new Map();
@@ -485,10 +473,20 @@ export class ChatView extends ItemView {
           if (firstChunk) {
             firstChunk = false;
             loadingEl.remove();
+            this.activeLoadingEl = null;
             this.messageContainer.appendChild(msgEl);
             msgElInserted = true;
           }
+          chunkCount++;
           accRaw += chunk;
+
+          // Update tok/s in footer
+          const elapsed = (Date.now() - streamStart) / 1000;
+          if (elapsed > 0.5 && this.streamingStatEl) {
+            const tps = (chunkCount / elapsed).toFixed(0);
+            this.streamingStatEl.textContent = `${tps} tok/s`;
+          }
+
           const { thinking, response, inThink } = parseThinkingContent(accRaw);
           if (thinking !== null) {
             ChatMessageRenderer.updateThinking(thinkEl, thinkBody, thinking, inThink);
@@ -509,7 +507,13 @@ export class ChatView extends ItemView {
       settings.maxTokens,
     );
 
+    // Clear loading if still present (e.g. aborted before first chunk)
     loadingEl.remove();
+    this.activeLoadingEl = null;
+
+    // Clear streaming stat
+    if (this.streamingStatEl) this.streamingStatEl.textContent = '';
+
     if (!msgElInserted && (accRaw || pendingToolCalls.size === 0)) {
       this.messageContainer.appendChild(msgEl);
     }
@@ -525,7 +529,6 @@ export class ChatView extends ItemView {
       bubble.empty();
       MarkdownRenderer.render(this.app, finalContent, bubble, '', this.component);
     } else {
-      // Pure tool-call response — hide empty bubble
       msgEl.style.display = 'none';
     }
 
@@ -543,6 +546,7 @@ export class ChatView extends ItemView {
       id: crypto.randomUUID(),
       role: 'assistant',
       content: finalContent,
+      thinking: finalThink ?? undefined,
       toolCalls: toolCallsForMsg.length > 0 ? toolCallsForMsg : undefined,
       timestamp: Date.now(),
       isStreaming: false,
@@ -576,14 +580,94 @@ export class ChatView extends ItemView {
     this.sendBtn.style.display = '';
     this.stopBtn.style.display = 'none';
     this.abortController = null;
+
+    // Auto-rename thread after a few exchanges
+    void this.tryAutoRename();
   }
+
+  // ── Auto-rename ────────────────────────────────────────────────────
+
+  private async tryAutoRename(): Promise<void> {
+    const thread = this.deps.memory.getActiveThread();
+    // Only rename default-named threads (pattern: "Sohbet N")
+    if (!/^Sohbet \d+$/.test(thread.name)) return;
+    // Wait for at least 3 message pairs
+    const msgCount = thread.messages.filter(m => m.role === 'user' || m.role === 'assistant').length;
+    if (msgCount < 3) return;
+
+    const { provider, settings } = this.deps;
+    if (!provider || !settings.chatModel) return;
+
+    const recentMessages = thread.messages
+      .filter(m => m.role === 'user' || m.role === 'assistant')
+      .slice(-6)
+      .map(m => {
+        const content =
+          typeof m.content === 'string'
+            ? m.content
+            : ((m.content as ContentPart[]).find(p => p.type === 'text') as TextPart | undefined)?.text ?? '';
+        return `${m.role === 'user' ? 'K' : 'A'}: ${content.slice(0, 80)}`;
+      })
+      .join('\n');
+
+    try {
+      let name = '';
+      const ctrl = new AbortController();
+      await provider.chat(
+        [
+          {
+            id: 'sys',
+            role: 'system',
+            content: 'Sadece kısa bir başlık üret. Başka hiçbir şey yazma.',
+            timestamp: 0,
+          },
+          {
+            id: 'usr',
+            role: 'user',
+            content: `Bu sohbet için 3-5 kelimelik Türkçe başlık öner:\n${recentMessages}`,
+            timestamp: 0,
+          },
+        ],
+        settings.chatModel,
+        [],
+        {
+          onChunk: (chunk) => { name += chunk; },
+          onDone: () => {},
+          onError: () => {},
+        },
+        ctrl.signal,
+        0.3,
+        30,
+      );
+      name = name.trim().replace(/^["'«»]+|["'«»]+$/g, '').replace(/\n.*/s, '').slice(0, 40);
+      if (name.length > 2) {
+        await this.deps.memory.renameThread(thread.id, name);
+        this.updateThreadLabel();
+        if (this.threadPanelEl?.hasClass('open')) {
+          this.buildThreadPanel(this.threadPanelEl);
+        }
+      }
+    } catch {
+      // Non-fatal
+    }
+  }
+
+  // ── Stop ───────────────────────────────────────────────────────────
 
   stopStreaming(): void {
     this.abortController?.abort();
     this.abortController = null;
     this.sendBtn.style.display = '';
     this.stopBtn.style.display = 'none';
-    // Remove streaming class from any leftover streaming messages
+
+    // Clear loading indicator
+    this.activeLoadingEl?.remove();
+    this.activeLoadingEl = null;
+
+    // Clear streaming stat
+    if (this.streamingStatEl) this.streamingStatEl.textContent = '';
+
+    // Remove streaming classes
     this.messageContainer.querySelectorAll('.llm-is-streaming').forEach(el => {
       el.removeClass('llm-is-streaming');
       el.querySelector('.llm-bubble')?.removeClass('llm-streaming');

@@ -58,7 +58,7 @@ export class OllamaProvider extends LLMProvider {
         signal,
       });
     } catch (e) {
-      callbacks.onError(String(e));
+      if ((e as Error).name !== 'AbortError') callbacks.onError(String(e));
       return;
     }
 
@@ -138,6 +138,9 @@ export class OllamaProvider extends LLMProvider {
           }
         }
       }
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') callbacks.onError(String(e));
+      return;
     } finally {
       reader.releaseLock();
     }
