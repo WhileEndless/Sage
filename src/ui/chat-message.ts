@@ -30,6 +30,8 @@ const TOOL_ICONS: Record<string, string> = {
   search_skills:     'search',
   list_file_history:    'history',
   restore_file_version: 'rotate-ccw',
+  query_fetch:          'filter',
+  list_fetches:         'list',
 };
 
 const TOOL_LABELS: Record<string, string> = {
@@ -61,6 +63,8 @@ const TOOL_LABELS: Record<string, string> = {
   search_skills:     'Skill ara',
   list_file_history:    'Dosya geçmişi',
   restore_file_version: 'Sürümü geri yükle',
+  query_fetch:          'Önceki fetch\'i sorgula',
+  list_fetches:         'Fetch\'leri listele',
 };
 
 function toolIcon(name: string): string  { return TOOL_ICONS[name] ?? 'settings'; }

@@ -47,9 +47,12 @@ import { ReadSkillTool } from './agent/tools/read-skill';
 import { SearchSkillsTool } from './agent/tools/search-skills';
 import { ListFileHistoryTool } from './agent/tools/list-file-history';
 import { RestoreFileVersionTool } from './agent/tools/restore-file-version';
+import { QueryFetchTool } from './agent/tools/query-fetch';
+import { ListFetchesTool } from './agent/tools/list-fetches';
 import { SkillLoader } from './skills/loader';
 import { McpManager } from './mcp/manager';
 import { McpToolAdapter } from './mcp/tool-adapter';
+import { FetchCache } from './agent/fetch-cache';
 import { ChatView, CHAT_VIEW_TYPE, type ChatViewDeps } from './ui/chat-view';
 import { LLMSettingsTab } from './ui/settings-tab';
 import { StatusBarManager } from './ui/status-bar';
@@ -86,6 +89,7 @@ export default class LLMAssistantPlugin extends Plugin {
   skillLoader!: SkillLoader;
   vaultCheckpoint!: VaultCheckpoint;
   mcpManager!: McpManager;
+  fetchCache!: FetchCache;
 
   private stopIndexerWatcher: (() => void) | null = null;
   private pluginData: PluginData | null = null;
@@ -156,6 +160,7 @@ export default class LLMAssistantPlugin extends Plugin {
 
     // Tool executor (with vault checkpoint support)
     this.vaultCheckpoint = new VaultCheckpoint(this.app);
+    this.fetchCache = new FetchCache();
     this.toolExecutor = new ToolExecutor(this.vaultCheckpoint);
 
     // Skills: bootstrap default skills on first run
@@ -313,6 +318,8 @@ export default class LLMAssistantPlugin extends Plugin {
       new SearchSkillsTool(),
       new ListFileHistoryTool(),
       new RestoreFileVersionTool(),
+      new QueryFetchTool(),
+      new ListFetchesTool(),
     ];
     tools.forEach(tool => this.toolExecutor.register(tool));
     void toolContext;
@@ -330,6 +337,7 @@ export default class LLMAssistantPlugin extends Plugin {
       skillLoader: this.skillLoader,
       vaultCheckpoint: this.vaultCheckpoint,
       mcpManager: this.mcpManager,
+      fetchCache: this.fetchCache,
     };
   }
 

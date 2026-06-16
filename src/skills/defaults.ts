@@ -190,6 +190,61 @@ Tek paragraf — hangisi neyin için daha uygun, veya birleştirilmeleri öneril
 `,
   },
   {
+    filename: 'web-research.md',
+    content: `---
+name: web-research
+description: Bir web sayfasını verimli şekilde araştırır — tek seferde indirir, çoklu modlarda işler
+tags: [web, http, araştırma]
+triggers: [şu siteyi, bu sayfayı, web sayfası, url, fetch, indir, makaleyi, https://, http://, linkleri getir, sayfanın linkleri, sayfanın başlığı, meta verisi]
+---
+
+# Web Sayfası Araştırma Yönergesi
+
+## Ne zaman kullan
+Kullanıcı bir URL hakkında soru sorduğunda veya bir web sayfası içeriğine atıfta bulunduğunda.
+
+## Verimli Akış (ÖNEMLİ — yeniden indirme!)
+fetch_url her çağrıda yanıt için bir **id** döndürür (örn. \`[id=fa1b2c3]\`). Aynı sayfayı farklı bir biçimde görmek istersen **query_fetch** kullan — ağa yeniden istek atmaz, önbellekten çalışır.
+
+### Tipik senaryolar
+1. **"Şu sayfanın özeti?"**
+   → \`fetch_url(url, mode="text")\` (HTML temizlenmiş düz metin) → summarize skill'i uygula
+
+2. **"Şu sayfadaki linkleri de getir"**
+   → \`list_fetches\` ile son id'yi bul → \`query_fetch(id, mode="links")\` — yeniden indirme yok
+
+3. **"Sayfanın başlığı ve açıklaması ne?"**
+   → \`fetch_url(url, mode="metadata")\` (title, description, og:*, canonical)
+
+4. **"Şu makaleyi markdown olarak kaydet"**
+   → \`fetch_url(url, mode="markdown")\` → write_note ile vault'a yaz
+
+5. **"JSON API yanıtı"**
+   → \`fetch_url(url, mode="json")\` (otomatik parse + pretty-print)
+
+## Mod Seçim Tablosu
+| Ne istiyorsun | mode |
+|---|---|
+| Okunabilir metin (varsayılan) | \`text\` |
+| Başlıklar/linkler/listeler korunmuş | \`markdown\` |
+| Sadece linkler | \`links\` |
+| Meta etiketler (title, og:*) | \`metadata\` |
+| JSON API | \`json\` |
+
+## Yapma
+- Aynı URL'i iki kez fetch_url ile çağırma — query_fetch kullan.
+- Sadece "linkler" istiyorsa mode="text" ile indirip sonra linkleri ayıklamaya çalışma — mode="links" daha verimli.
+- "Tüm sayfayı indir" derse mode="markdown" tercih et — text yapıyı kaybeder.
+
+## Örnek
+**Kullanıcı:** "https://example.com/blog özetler misin, bir de linklerini ver"
+**Sen:**
+1. \`fetch_url(url="https://example.com/blog", mode="text")\` → id=fa1b2c3
+2. summarize yönergesini uygula → kullanıcıya özet
+3. \`query_fetch(id="fa1b2c3", mode="links")\` → linkleri listele
+`,
+  },
+  {
     filename: 'outline-from-notes.md',
     content: `---
 name: outline-from-notes

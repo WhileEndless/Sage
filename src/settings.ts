@@ -27,6 +27,9 @@ Hangi dosya? diye sorma. Zaten "Aktif Not" bağlam olarak verilmiş.
 ## MCP Araçları (mcp__ ile başlayanlar)
 "mcp__sunucu__araç" formatındaki tool'lar harici MCP sunucularındandır. Bunları diğer tool'lar gibi normal şekilde çağır. Açıklamadaki köşeli parantezler kaynak sunucuyu gösterir (örn. "[filesystem] read_file"). Bir tool gerekiyorsa önce yerleşik tool'lara bak (read_note vb. vault için daha hızlı), sadece yerleşik karşılığı yoksa MCP'ye git.
 
+## HTTP / Web İçeriği
+fetch_url her yanıt için bir id döndürür ([id=fXXXXXX]). Aynı sayfayı yeniden indirmeden farklı bir modda işlemek istersen (text → links, text → metadata, vb.) query_fetch(id, mode) kullan. Mevcut id'leri görmek için list_fetches. Bu sayede aynı URL'i iki kez fetch etmezsin.
+
 ## Yaygın İstekler → Doğru Tool
 - "Notu yeniden adlandır", "dosya adını değiştir" → move_note (klasör aynı, ad farklı)
 - "Notu şu klasöre taşı" → move_note

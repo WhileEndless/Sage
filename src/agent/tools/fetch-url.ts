@@ -109,39 +109,78 @@ export class FetchUrlTool extends BaseTool {
     const contentType = (response.headers?.['content-type'] ?? response.headers?.['Content-Type'] ?? '').toLowerCase();
     const text = response.text ?? '';
 
+    // Cache raw response so the AI / user can re-query with query_fetch
+    const cacheId = context.fetchCache.add(parsedUrl.href, text, contentType, status);
+
     if (status >= 400) {
-      const preview = text.slice(0, 500);
-      return `HTTP ${status} hata\nContent-Type: ${contentType || '(bilinmiyor)'}\n\n${preview}`;
+      const preview = this.squeezeWhitespace(text.slice(0, 500));
+      return `[id=${cacheId}] HTTP ${status} hata\nContent-Type: ${contentType || '(bilinmiyor)'}\n\n${preview}`;
     }
 
-    // ── Mode resolution ─────────────────────────────────────────
+    return this.renderFromRaw(text, contentType, status, parsedUrl, mode, maxLength, cacheId);
+  }
+
+  /** Render a cached or fresh raw response in the requested mode. */
+  renderFromRaw(
+    raw: string,
+    contentType: string,
+    status: number,
+    parsedUrl: URL,
+    mode: Mode,
+    maxLength: number,
+    cacheId: string,
+  ): string {
     let actualMode: Mode = mode;
     if (mode === 'auto') {
       if (contentType.includes('application/json')) actualMode = 'json';
-      else if (contentType.includes('text/html')) actualMode = 'text';
       else actualMode = 'text';
     }
 
-    const header = `HTTP ${status} · ${contentType || 'unknown'} · ${this.fmtBytes(text.length)} (${actualMode})\n${parsedUrl.href}\n\n`;
-
     let payload = '';
     switch (actualMode) {
-      case 'html':     payload = text; break;
-      case 'text':     payload = this.htmlToText(text); break;
-      case 'markdown': payload = this.htmlToMarkdown(text, parsedUrl); break;
-      case 'links':    payload = this.extractLinks(text, parsedUrl); break;
-      case 'metadata': payload = this.extractMetadata(text, parsedUrl); break;
+      case 'html':     payload = raw; break;
+      case 'text':     payload = this.htmlToText(raw); break;
+      case 'markdown': payload = this.htmlToMarkdown(raw, parsedUrl); break;
+      case 'links':    payload = this.extractLinks(raw, parsedUrl); break;
+      case 'metadata': payload = this.extractMetadata(raw, parsedUrl); break;
       case 'json':
-        try { payload = JSON.stringify(JSON.parse(text), null, 2); }
-        catch { payload = text; }
+        try { payload = JSON.stringify(JSON.parse(raw), null, 2); }
+        catch { payload = raw; }
         break;
-      default: payload = text;
+      default: payload = raw;
     }
 
+    // Aggressive whitespace squeeze — small models waste tokens on padding
+    payload = this.squeezeWhitespace(payload);
+
     const trimmed = payload.length > maxLength
-      ? payload.slice(0, maxLength) + `\n\n… (${this.fmtBytes(payload.length - maxLength)} kırpıldı)`
+      ? payload.slice(0, maxLength) + `\n\n… (${this.fmtBytes(payload.length - maxLength)} kırpıldı — query_fetch ile farklı modda dene)`
       : payload;
+
+    const header =
+      `[id=${cacheId}]  HTTP ${status} · ${contentType || 'unknown'} · ${this.fmtBytes(raw.length)} (${actualMode})\n` +
+      `${parsedUrl.href}\n` +
+      `Aynı yanıtı tekrar sorgulamak için: query_fetch(id="${cacheId}", mode="...")\n\n`;
+
     return header + trimmed;
+  }
+
+  /**
+   * Collapse runs of whitespace that waste tokens but carry no info:
+   * - multiple blank lines → one blank line
+   * - lines with only whitespace → empty
+   * - 3+ spaces → 1 space
+   * - leading/trailing whitespace on lines stripped
+   */
+  private squeezeWhitespace(s: string): string {
+    return s
+      .replace(/\r\n/g, '\n')
+      .replace(/[ \t]+/g, ' ')
+      .split('\n')
+      .map(line => line.trim())
+      .join('\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
   }
 
   // ── HTML processing ───────────────────────────────────────────

@@ -8,6 +8,7 @@ import type { LLMProvider } from '../../api/base';
 import type { SkillLoader } from '../../skills/loader';
 import type { VaultCheckpoint } from '../vault-checkpoint';
 import type { McpManager } from '../../mcp/manager';
+import type { FetchCache } from '../fetch-cache';
 
 export interface ToolDefinition {
   name: string;
@@ -32,6 +33,7 @@ export interface ToolContext {
   skillLoader: SkillLoader;
   vaultCheckpoint: VaultCheckpoint;
   mcpManager: McpManager;
+  fetchCache: FetchCache;
 }
 
 export abstract class BaseTool {
