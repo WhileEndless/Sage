@@ -25,6 +25,7 @@ export interface ChatViewDeps {
   embedProvider: EmbeddingProvider;
   settings: LLMAssistantSettings;
   onSettingsChange: () => void;
+  onSaveSettings: () => Promise<void>;
 }
 
 export class ChatView extends ItemView {
@@ -40,6 +41,8 @@ export class ChatView extends ItemView {
   private streamingStatEl!: HTMLElement;
   private threadPanelEl: HTMLElement | null = null;
   private headerThreadLabel!: HTMLElement;
+  private thinkBudgetPanelEl: HTMLElement | null = null;
+  private budgetBtnLabelEl!: HTMLElement;
   private activeLoadingEl: HTMLElement | null = null;
 
   private abortController: AbortController | null = null;
@@ -66,6 +69,10 @@ export class ChatView extends ItemView {
     const threadPanel = root.createEl('div', { cls: 'llm-thread-panel' });
     this.threadPanelEl = threadPanel;
 
+    // ── Thinking budget panel (small overlay) ──────────────────────────
+    const budgetPanel = root.createEl('div', { cls: 'llm-budget-panel' });
+    this.thinkBudgetPanelEl = budgetPanel;
+
     // ── Header ────────────────────────────────────────────────────────
     const header = root.createEl('div', { cls: 'llm-header' });
 
@@ -74,6 +81,29 @@ export class ChatView extends ItemView {
     this.contextBar = new ContextBar(cbContainer);
 
     const headerRight = header.createEl('div', { cls: 'llm-header-right' });
+
+    // Thinking budget button
+    const budgetBtn = headerRight.createEl('button', {
+      cls: 'llm-budget-btn',
+      attr: { title: 'Düşünme bütçesi' },
+    });
+    const budgetIconEl = budgetBtn.createEl('span', { cls: 'llm-budget-btn-icon' });
+    setIcon(budgetIconEl, 'brain');
+    this.budgetBtnLabelEl = budgetBtn.createEl('span', { cls: 'llm-budget-btn-label' });
+    const budgetChevron = budgetBtn.createEl('span', { cls: 'llm-budget-chevron' });
+    setIcon(budgetChevron, 'chevron-down');
+    this.updateBudgetLabel();
+    budgetBtn.addEventListener('click', () => {
+      const isOpen = this.thinkBudgetPanelEl?.hasClass('open');
+      if (isOpen) {
+        this.closeThinkBudgetPanel();
+        budgetChevron.removeClass('open');
+      } else {
+        this.buildThinkBudgetPanel(budgetPanel);
+        this.thinkBudgetPanelEl?.addClass('open');
+        budgetChevron.addClass('open');
+      }
+    });
 
     // Thread selector button
     const threadBtn = headerRight.createEl('button', {
@@ -164,15 +194,21 @@ export class ChatView extends ItemView {
     this.registerEvent(this.app.workspace.on('editor-change', () => this.updateContextBar()));
     this.updateContextBar();
 
-    // Close thread panel when clicking outside
+    // Close panels when clicking outside
     this.outsideClickHandler = (e: MouseEvent) => {
-      if (!this.threadPanelEl?.hasClass('open')) return;
-      const threadBtn = this.containerEl.querySelector('.llm-thread-btn');
-      if (
-        !this.threadPanelEl.contains(e.target as Node) &&
-        !threadBtn?.contains(e.target as Node)
-      ) {
-        this.closeThreadPanel();
+      const target = e.target as Node;
+      if (this.threadPanelEl?.hasClass('open')) {
+        const threadBtn = this.containerEl.querySelector('.llm-thread-btn');
+        if (!this.threadPanelEl.contains(target) && !threadBtn?.contains(target)) {
+          this.closeThreadPanel();
+        }
+      }
+      if (this.thinkBudgetPanelEl?.hasClass('open')) {
+        const bBtn = this.containerEl.querySelector('.llm-budget-btn');
+        if (!this.thinkBudgetPanelEl.contains(target) && !bBtn?.contains(target)) {
+          this.closeThinkBudgetPanel();
+          this.containerEl.querySelector('.llm-budget-chevron')?.removeClass('open');
+        }
       }
     };
     document.addEventListener('click', this.outsideClickHandler);
@@ -305,6 +341,61 @@ export class ChatView extends ItemView {
   private closeThreadPanel(): void {
     this.threadPanelEl?.removeClass('open');
     this.containerEl.querySelector('.llm-thread-btn-chevron')?.removeClass('open');
+  }
+
+  // ── Thinking budget panel ──────────────────────────────────────────
+
+  private readonly BUDGET_OPTIONS = [
+    { value: 0,     label: 'Otomatik', desc: 'Model karar verir' },
+    { value: 2048,  label: 'Hızlı',    desc: '~2,048 token' },
+    { value: 8192,  label: 'Normal',   desc: '~8,192 token' },
+    { value: 32768, label: 'Derin',    desc: '~32,768 token' },
+    { value: -1,    label: 'Kapalı',   desc: 'Düşünme devre dışı' },
+  ];
+
+  private buildThinkBudgetPanel(panel: HTMLElement): void {
+    panel.empty();
+
+    const ph = panel.createEl('div', { cls: 'llm-budget-panel-header' });
+    ph.createEl('span', { text: 'Düşünme Bütçesi', cls: 'llm-budget-panel-title' });
+
+    const list = panel.createEl('div', { cls: 'llm-budget-list' });
+    const current = this.deps.settings.thinkingBudget;
+
+    for (const opt of this.BUDGET_OPTIONS) {
+      const item = list.createEl('div', { cls: 'llm-budget-option' });
+      if (opt.value === current) item.addClass('active');
+
+      const checkEl = item.createEl('span', { cls: 'llm-budget-check' });
+      if (opt.value === current) setIcon(checkEl, 'check');
+
+      const textEl = item.createEl('div', { cls: 'llm-budget-text' });
+      textEl.createEl('span', { text: opt.label, cls: 'llm-budget-option-label' });
+      textEl.createEl('span', { text: opt.desc, cls: 'llm-budget-option-desc' });
+
+      item.addEventListener('click', async () => {
+        this.deps.settings.thinkingBudget = opt.value;
+        await this.deps.onSaveSettings();
+        this.updateBudgetLabel();
+        this.closeThinkBudgetPanel();
+        this.containerEl.querySelector('.llm-budget-chevron')?.removeClass('open');
+      });
+    }
+  }
+
+  private closeThinkBudgetPanel(): void {
+    this.thinkBudgetPanelEl?.removeClass('open');
+  }
+
+  private updateBudgetLabel(): void {
+    if (!this.budgetBtnLabelEl) return;
+    const budget = this.deps.settings.thinkingBudget;
+    let label: string;
+    if (budget === -1)  label = 'Kapalı';
+    else if (budget === 0) label = 'Auto';
+    else if (budget >= 1000) label = `${Math.round(budget / 1024)}k`;
+    else label = String(budget);
+    this.budgetBtnLabelEl.textContent = label;
   }
 
   private updateThreadLabel(): void {
@@ -525,6 +616,7 @@ export class ChatView extends ItemView {
       this.abortController.signal,
       settings.temperature,
       settings.maxTokens,
+      settings.thinkingBudget,
     );
 
     // Clear loading if still present (e.g. aborted before first chunk)
@@ -678,6 +770,7 @@ export class ChatView extends ItemView {
         ctrl.signal,
         0.3,
         30,
+        -1, // no thinking needed for naming
       );
       // Strip <think>...</think> blocks — only keep the actual response
       const { response: nameResponse } = parseThinkingContent(name.trim());

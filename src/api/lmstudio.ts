@@ -41,6 +41,7 @@ export class LMStudioProvider extends LLMProvider {
     signal: AbortSignal,
     temperature: number,
     maxTokens: number,
+    thinkingBudget?: number,
   ): Promise<void> {
     const body: Record<string, unknown> = {
       model,
@@ -50,6 +51,13 @@ export class LMStudioProvider extends LLMProvider {
       max_tokens: maxTokens,
     };
     if (tools.length > 0) body.tools = tools;
+
+    // Thinking budget — LM Studio style (ignored if model doesn't support it)
+    if (thinkingBudget === -1) {
+      body.thinking = { type: 'disabled' };
+    } else if (thinkingBudget && thinkingBudget > 0) {
+      body.thinking = { type: 'enabled', budget_tokens: thinkingBudget };
+    }
 
     let response: Response;
     try {

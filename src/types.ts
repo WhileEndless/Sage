@@ -160,4 +160,5 @@ export interface LLMAssistantSettings {
   fetchTimeoutMs: number;
   adaptiveLearningEnabled: boolean;
   showThinking: boolean;
+  thinkingBudget: number; // -1=kapalı, 0=otomatik, >0=token limiti
 }

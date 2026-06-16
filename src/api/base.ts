@@ -18,6 +18,7 @@ export abstract class LLMProvider {
     signal: AbortSignal,
     temperature: number,
     maxTokens: number,
+    thinkingBudget?: number,
   ): Promise<void>;
 
   abstract embed(texts: string[], model: string): Promise<number[][]>;

@@ -52,4 +52,5 @@ export const DEFAULT_SETTINGS: LLMAssistantSettings = {
   fetchTimeoutMs: 30000,
   adaptiveLearningEnabled: true,
   showThinking: true,
+  thinkingBudget: 0,  // 0 = otomatik (model karar verir)
 };

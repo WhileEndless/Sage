@@ -275,6 +275,7 @@ export default class LLMAssistantPlugin extends Plugin {
       embedProvider: this.embedProvider,
       settings: this.settings,
       onSettingsChange: () => this.refreshChatView(),
+      onSaveSettings: () => this.saveSettings(),
     };
   }
 
