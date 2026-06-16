@@ -243,16 +243,17 @@ export class ChatMessageRenderer {
     inThink: boolean,
   ): void {
     if (!thinkEl || !thinkBody) return;
+    // Don't show block until there's actual content — prevents the brief empty
+    // state caused by <think> being emitted as a separate chunk before the content
+    if (!thinking?.trim()) return;
+
     thinkEl.style.display = '';
     thinkBody.textContent = thinking;
     if (inThink) {
-      // Open while actively generating thinking — keep open afterwards too
       thinkBody.addClass('open');
       thinkEl.querySelector('.llm-think-chevron')?.addClass('open');
-      // Scroll thinking body to bottom so latest content is visible
       thinkBody.scrollTop = thinkBody.scrollHeight;
     }
-    // When inThink=false (thinking finished): leave state as-is so user keeps reading
   }
 
   static render(
