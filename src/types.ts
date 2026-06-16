@@ -31,6 +31,7 @@ export interface ChatMessage {
   role: MessageRole;
   content: string | ContentPart[];
   thinking?: string;
+  thinkingMs?: number;
   toolCallId?: string;
   toolName?: string;
   toolCalls?: ToolCall[];

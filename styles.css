@@ -602,12 +602,21 @@
 }
 .llm-think-icon svg { width: 13px; height: 13px; }
 .llm-think-label { font-weight: 500; color: var(--llm-think-accent); font-size: 0.92em; }
-.llm-think-chevron {
+.llm-think-info {
   margin-left: auto;
+  font-size: 0.74em;
+  color: rgba(139, 92, 246, 0.55);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.llm-think-chevron {
+  margin-left: 6px;
   display: flex;
   align-items: center;
   color: rgba(139, 92, 246, 0.45);
   transition: transform 0.15s;
+  flex-shrink: 0;
 }
 .llm-think-chevron svg { width: 12px; height: 12px; }
 .llm-think-chevron.open { transform: rotate(90deg); }

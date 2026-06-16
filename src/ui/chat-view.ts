@@ -478,9 +478,11 @@ export class ChatView extends ItemView {
     let accRaw = '';
     let firstChunk = true;
 
-    // Token rate tracking
+    // Token rate + thinking duration tracking
     let chunkCount = 0;
     const streamStart = Date.now();
+    let thinkStartMs: number | null = null;
+    let thinkEndMs: number | null = null;
 
     const tools = toolExecutor.getDefinitions();
     const pendingToolCalls: Map<string, { name: string; args: string }> = new Map();
@@ -510,6 +512,8 @@ export class ChatView extends ItemView {
 
           const { thinking, response, inThink } = parseThinkingContent(accRaw);
           if (thinking !== null) {
+            if (inThink && thinkStartMs === null)   thinkStartMs = Date.now();
+            if (!inThink && thinkStartMs !== null && thinkEndMs === null) thinkEndMs = Date.now();
             ChatMessageRenderer.updateThinking(thinkEl, thinkBody, thinking, inThink);
             bubble.textContent = response || '';
           } else {
@@ -561,6 +565,20 @@ export class ChatView extends ItemView {
       ChatMessageRenderer.updateThinking(thinkEl, thinkBody, finalThink, false);
     }
 
+    // Calculate thinking duration and update header info
+    const thinkingMs = (thinkStartMs !== null)
+      ? (thinkEndMs ?? Date.now()) - thinkStartMs
+      : undefined;
+
+    if (finalThink?.trim() && thinkingMs !== undefined && thinkEl) {
+      const infoEl = thinkEl.querySelector('.llm-think-info') as HTMLElement | null;
+      if (infoEl) {
+        const secs = (thinkingMs / 1000).toFixed(1);
+        const tokens = Math.round(finalThink.length / 3.5);
+        infoEl.textContent = `${secs}s · ~${tokens} tok`;
+      }
+    }
+
     const toolCallsForMsg: import('../types').ToolCall[] = [...pendingToolCalls.entries()].map(([id, tc]) => ({
       id,
       type: 'function' as const,
@@ -571,7 +589,8 @@ export class ChatView extends ItemView {
       id: crypto.randomUUID(),
       role: 'assistant',
       content: finalContent,
-      thinking: finalThink ?? undefined,
+      thinking: finalThink?.trim() || undefined,
+      thinkingMs,
       toolCalls: toolCallsForMsg.length > 0 ? toolCallsForMsg : undefined,
       timestamp: Date.now(),
       isStreaming: false,

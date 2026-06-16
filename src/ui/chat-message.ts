@@ -96,14 +96,29 @@ function prettyArgs(argsJson: string): string {
   }
 }
 
-function buildThinkBlock(parent: HTMLElement, content: string, openByDefault = false): void {
+function buildThinkBlock(
+  parent: HTMLElement,
+  content: string,
+  openByDefault: boolean,
+  thinkingMs?: number,
+): void {
   const thinkEl = parent.createEl('div', { cls: 'llm-think-block' });
   const thinkHeader = thinkEl.createEl('div', { cls: 'llm-think-header' });
+
   const iconEl = thinkHeader.createEl('span', { cls: 'llm-think-icon' });
   setIcon(iconEl, 'sparkles');
   thinkHeader.createEl('span', { text: 'Düşünce', cls: 'llm-think-label' });
+
+  const infoEl = thinkHeader.createEl('span', { cls: 'llm-think-info' });
+  if (thinkingMs !== undefined && thinkingMs > 0) {
+    const secs = (thinkingMs / 1000).toFixed(1);
+    const tokens = Math.round(content.length / 3.5);
+    infoEl.textContent = `${secs}s · ~${tokens} tok`;
+  }
+
   const ch = thinkHeader.createEl('span', { cls: 'llm-think-chevron' });
   setIcon(ch, 'chevron-right');
+
   const body = thinkEl.createEl('div', { cls: 'llm-think-body' });
   body.textContent = content;
   if (openByDefault) {
@@ -205,6 +220,7 @@ export class ChatMessageRenderer {
     const thinkIconEl = thinkHeader.createEl('span', { cls: 'llm-think-icon' });
     setIcon(thinkIconEl, 'sparkles');
     thinkHeader.createEl('span', { text: 'Düşünce', cls: 'llm-think-label' });
+    thinkHeader.createEl('span', { cls: 'llm-think-info' }); // filled after streaming
     const ch = thinkHeader.createEl('span', { cls: 'llm-think-chevron' });
     setIcon(ch, 'chevron-right');
     const thinkBody = thinkEl.createEl('div', { cls: 'llm-think-body' });
@@ -252,9 +268,9 @@ export class ChatMessageRenderer {
 
     const el = container.createEl('div', { cls: `llm-message llm-message-${message.role}` });
 
-    // Thinking block for assistant messages (from history) — open by default
-    if (message.role === 'assistant' && message.thinking) {
-      buildThinkBlock(el, message.thinking, true);
+    // Thinking block for assistant messages (from history) — closed by default
+    if (message.role === 'assistant' && message.thinking?.trim()) {
+      buildThinkBlock(el, message.thinking, false, message.thinkingMs);
     }
 
     const bubble = el.createEl('div', { cls: 'llm-bubble' });
