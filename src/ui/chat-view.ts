@@ -1,4 +1,5 @@
 import { ItemView, WorkspaceLeaf, MarkdownView, MarkdownRenderer, Notice, Component, setIcon, TFile } from 'obsidian';
+import { PromptModal } from './prompt-modal';
 import type { App } from 'obsidian';
 import type { ChatMessage, ChatThread, ContentPart, TextPart, LLMAssistantSettings } from '../types';
 import { t } from '../i18n';
@@ -297,14 +298,19 @@ export class ChatView extends ItemView {
         attr: { title: 'Yeniden adlandır' },
       });
       setIcon(renameBtn, 'pencil');
-      renameBtn.addEventListener('click', async (e) => {
+      renameBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        const newName = window.prompt('Sohbet adı:', nameEl.textContent ?? thread.name);
-        if (newName !== null && newName.trim()) {
-          await this.deps.memory.renameThread(thread.id, newName.trim());
-          if (thread.id === activeId) this.updateThreadLabel();
-          this.buildThreadPanel(panel);
-        }
+        new PromptModal(
+          this.app,
+          'Sohbet adı',
+          nameEl.textContent ?? thread.name,
+          async (newName) => {
+            if (!newName) return;
+            await this.deps.memory.renameThread(thread.id, newName, { byUser: true });
+            if (thread.id === this.deps.memory.getActiveThreadId()) this.updateThreadLabel();
+            this.buildThreadPanel(panel);
+          },
+        ).open();
       });
 
       // Delete button
@@ -469,7 +475,13 @@ export class ChatView extends ItemView {
     if (ratio >= 0.95) colorClass = 'llm-token-red';
     else if (ratio >= 0.80) colorClass = 'llm-token-yellow';
 
-    this.tokenCountEl.textContent = `~${totalTokens.toLocaleString()} / ${maxTokens.toLocaleString()} token`;
+    const pct = Math.min(999, Math.round(ratio * 100));
+    this.tokenCountEl.textContent =
+      `~${totalTokens.toLocaleString()} / ${maxTokens.toLocaleString()} tok · %${pct}`;
+    this.tokenCountEl.setAttribute(
+      'title',
+      `Bağlam: ${totalTokens.toLocaleString()} token kullanılıyor / ${maxTokens.toLocaleString()} token sınır (%${pct})`,
+    );
     this.tokenCountEl.className = `llm-token-count ${colorClass}`;
   }
 
@@ -750,13 +762,13 @@ export class ChatView extends ItemView {
 
   private async tryAutoRename(): Promise<void> {
     const thread = this.deps.memory.getActiveThread();
-    // Only rename default-named threads (pattern: "Sohbet N")
-    if (!/^Sohbet \d+$/.test(thread.name)) return;
+    // Never overwrite user-set names
+    if (thread.customName) return;
+    // Already done once — never run again
+    if (thread.autoRenamed) return;
     // Need at least 1 user message + 1 assistant reply
     const dialog = thread.messages.filter(m => m.role === 'user' || m.role === 'assistant');
     if (dialog.length < 2) return;
-    // Only auto-rename after the first user+assistant pair (skip subsequent turns)
-    if (dialog.length > 4) return;
 
     const { provider, settings } = this.deps;
     if (!provider || !settings.chatModel) return;
@@ -815,11 +827,14 @@ export class ChatView extends ItemView {
         .replace(/^(başlık|title)\s*[:\-]\s*/i, '')
         .slice(0, 50);
       if (name.length > 2) {
-        await this.deps.memory.renameThread(thread.id, name);
+        await this.deps.memory.renameThread(thread.id, name, { auto: true });
         this.updateThreadLabel();
         if (this.threadPanelEl?.hasClass('open')) {
           this.buildThreadPanel(this.threadPanelEl);
         }
+      } else {
+        // Even if generation failed, mark as attempted so we don't retry every turn
+        await this.deps.memory.renameThread(thread.id, thread.name, { auto: true });
       }
     } catch {
       // Non-fatal

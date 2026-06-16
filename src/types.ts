@@ -118,6 +118,10 @@ export interface ChatThread {
   messages: ChatMessage[];
   createdAt: number;
   updatedAt: number;
+  /** true: user manually renamed; auto-rename must NOT touch this thread */
+  customName?: boolean;
+  /** true: auto-rename already ran once; don't run again */
+  autoRenamed?: boolean;
 }
 
 export interface PluginData {

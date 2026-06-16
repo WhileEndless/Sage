@@ -75,9 +75,13 @@ export class ConversationMemory {
     await this.save();
   }
 
-  async renameThread(id: string, name: string): Promise<void> {
+  async renameThread(id: string, name: string, opts: { byUser?: boolean; auto?: boolean } = {}): Promise<void> {
     const thread = this.threads.get(id);
-    if (thread) { thread.name = name; await this.save(); }
+    if (!thread) return;
+    thread.name = name;
+    if (opts.byUser) thread.customName = true;
+    if (opts.auto)   thread.autoRenamed = true;
+    await this.save();
   }
 
   trimThread(maxMessages: number): void {
