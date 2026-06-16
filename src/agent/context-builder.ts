@@ -27,22 +27,15 @@ export class ContextBuilder {
 
     if (styleHints) parts.push(`[Yazım tercihleri]\n${styleHints}`);
 
-    // Skills — show a condensed catalog so the model knows what's available
-    // without an extra round-trip. Full body is fetched via read_skill.
+    // Skill catalog — tek satırda ad + ilk 3 trigger. Tam metin read_skill ile.
     if (settings.skillsEnabled && skills.length > 0) {
       const lines = skills.slice(0, 30).map(s => {
-        const triggerHint = s.triggers && s.triggers.length > 0
-          ? ` (anahtar: ${s.triggers.slice(0, 4).join(', ')})`
+        const hint = s.triggers && s.triggers.length > 0
+          ? ` [${s.triggers.slice(0, 3).join(', ')}]`
           : '';
-        return `- ${s.name} — ${s.description}${triggerHint}`;
+        return `${s.name}${hint}`;
       });
-      parts.push(
-        `\n[Skills — Tekrarlayan görevler için hazır yönergeler]\n` +
-        lines.join('\n') +
-        `\n\nKullanım: Kullanıcının isteği bir skill'in anahtar kelimelerine uyuyorsa ` +
-        `(örn. "özetle" → summarize), önce read_skill(name="<ad>") ile yönergeyi yükle, ` +
-        `sonra ona göre yanıtla. Çok sayıda skill varsa search_skills ile filtrele.`,
-      );
+      parts.push(`[Skills] ${lines.join(' · ')}`);
     }
 
     if (activeFile) {
@@ -92,31 +85,42 @@ export class ContextBuilder {
     }
 
     if (settings.thinkingBudget === -1) {
-      lines.push('Düşünme KAPALI: <think> açma. /no_think');
+      lines.push('Düşünme KAPALI: <think> açma. Doğrudan yanıt ver.');
     } else if (settings.thinkingBudget > 0) {
       lines.push(
-        `Düşünme bütçen ~${settings.thinkingBudget} token. ` +
-        `Bütçeyi aşma; aşıyorsan kes.`,
+        `Düşünme bütçen ~${settings.thinkingBudget} token. Bütçeyi aşma.`,
       );
     }
 
     return lines.join('\n');
   }
 
-  /** Detects whether the user's latest message clearly asks for a mutation. */
+  /**
+   * Detects whether the latest user message is an action request.
+   * Crucially we EXCLUDE negations/questions like "yapma", "yapıldı mı", "silinmiş mi"
+   * so the action-reminder doesn't fire on status queries.
+   */
   private detectActionVerb(text: string): boolean {
     if (!text) return false;
     const lower = text.toLowerCase();
-    // Action stems (Turkish + English). Word-boundary match to avoid noise.
+
+    // Negation/question patterns first — if any of these match, we're NOT an action request.
+    const negationRe = /\b(yapma|etme|silme|kaldırma|taşıma|ekleme|değiştirme|silinmiş|yapılmış|silindi mi|yapıldı mı|var mı|nedir|hangi|göster|listele|açıkla|ne kadar)\b/i;
+    if (negationRe.test(lower)) return false;
+
+    // Whole-word imperative or near-imperative verb stems (TR + EN).
+    // Use word boundary + lookahead so "yap" matches "yap" / "yapın" / "yapar mısın" but not "yapma" / "yapıldı".
     const stems = [
-      'yap', 'et', 'güncelle', 'sil', 'kaldır', 'taşı', 'ekle', 'çıkar',
-      'işaretle', 'tamamla', 'bitir', 'düzenle', 'yeniden adlandır',
-      'değiştir', 'oluştur', 'yaz', 'kopyala', 'birleştir',
+      'yap', 'güncelle', 'sil', 'taşı', 'ekle', 'işaretle', 'tamamla',
+      'bitir', 'düzenle', 'değiştir', 'oluştur', 'yaz', 'kopyala', 'birleştir',
+      'çıkar', 'kaldır', 'çevir', 'özetle',
       'update', 'delete', 'remove', 'move', 'add', 'mark', 'complete',
       'rename', 'edit', 'write', 'create',
     ];
     for (const stem of stems) {
-      const re = new RegExp(`\\b${stem}`, 'i');
+      // Match as a verb root, allowing common Turkish imperative/aorist suffixes
+      // but rejecting the negative -ma/-me suffix (already filtered above).
+      const re = new RegExp(`\\b${stem}(?:[ıiuü]?n|ar|er|sın|sin|ın|in)?\\b`, 'i');
       if (re.test(lower)) return true;
     }
     return false;
