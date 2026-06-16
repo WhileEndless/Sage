@@ -660,7 +660,9 @@ export class ChatView extends ItemView {
         0.3,
         30,
       );
-      name = name.trim().replace(/^["'«»]+|["'«»]+$/g, '').replace(/\n.*/s, '').slice(0, 40);
+      // Strip <think>...</think> blocks — only keep the actual response
+      const { response: nameResponse } = parseThinkingContent(name.trim());
+      name = nameResponse.trim().replace(/^["'«»]+|["'«»]+$/g, '').replace(/\n.*/s, '').slice(0, 40);
       if (name.length > 2) {
         await this.deps.memory.renameThread(thread.id, name);
         this.updateThreadLabel();

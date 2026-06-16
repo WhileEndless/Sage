@@ -243,6 +243,8 @@ export class ChatMessageRenderer {
       // Open while actively generating thinking — keep open afterwards too
       thinkBody.addClass('open');
       thinkEl.querySelector('.llm-think-chevron')?.addClass('open');
+      // Scroll thinking body to bottom so latest content is visible
+      thinkBody.scrollTop = thinkBody.scrollHeight;
     }
     // When inThink=false (thinking finished): leave state as-is so user keeps reading
   }
