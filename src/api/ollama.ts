@@ -50,10 +50,14 @@ export class OllamaProvider extends LLMProvider {
     };
     if (tools.length > 0) body.tools = tools;
 
+    // Ollama: chat_template_kwargs.enable_thinking works for Qwen3-family models
+    // (also accepts native "think": false in some recent versions).
     if (thinkingBudget === -1) {
-      body.thinking = { type: 'disabled' };
+      body.chat_template_kwargs = { enable_thinking: false };
+      body.think = false;
     } else if (thinkingBudget && thinkingBudget > 0) {
-      body.thinking = { type: 'enabled', budget_tokens: thinkingBudget };
+      body.chat_template_kwargs = { enable_thinking: true };
+      body.think = true;
     }
 
     let response: Response;

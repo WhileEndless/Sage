@@ -45,12 +45,23 @@ export class ContextBuilder {
       );
     }
 
-    // Thinking budget hint — injected regardless of API parameter support
+    // Thinking budget — soft control via system prompt + model-specific tokens.
+    // Hard caps are not enforceable on LM Studio/Ollama OpenAI-compatible endpoints;
+    // this is best-effort guidance the model may or may not honor.
     if (settings.thinkingBudget === -1) {
-      parts.push('\n[Düşünme: KAPALI] /no_think — Bu istek için düşünce adımı kullanma, doğrudan yanıtla.');
+      parts.push(
+        '\n[ÖNEMLİ: Düşünme KAPALI] /no_think\n' +
+        '<think> bloğu açma. Reasoning yapma. Tool gerekli ise doğrudan çağır, ' +
+        'yanıt gerekli ise doğrudan yaz. Hiçbir koşulda düşünce zinciri üretme.',
+      );
     } else if (settings.thinkingBudget > 0) {
       const approxWords = Math.round(settings.thinkingBudget / 4);
-      parts.push(`\n[Düşünme bütçesi: ~${settings.thinkingBudget} token] Düşüncelerini yaklaşık ${approxWords} kelimeyle sınırla.`);
+      parts.push(
+        `\n[Düşünme bütçesi: ~${settings.thinkingBudget} token / ~${approxWords} kelime]\n` +
+        `Düşünce zincirini KISA tut: maksimum ${approxWords} kelime. ` +
+        `Önceki turlardaki düşüncelerini tekrar etme. ` +
+        `Bütçe aşılırsa düşünmeyi hemen kes ve yanıta geç.`,
+      );
     }
 
     return parts.join('\n');

@@ -52,11 +52,16 @@ export class LMStudioProvider extends LLMProvider {
     };
     if (tools.length > 0) body.tools = tools;
 
-    // Thinking budget — LM Studio style (ignored if model doesn't support it)
+    // Thinking control — LM Studio honors chat_template_kwargs.enable_thinking
+    // for Qwen3-family models. Other models (DeepSeek-R1, QwQ) ignore the field
+    // entirely; only the system-prompt directive injected in context-builder
+    // provides any soft signal there.
     if (thinkingBudget === -1) {
-      body.thinking = { type: 'disabled' };
+      body.chat_template_kwargs = { enable_thinking: false };
     } else if (thinkingBudget && thinkingBudget > 0) {
-      body.thinking = { type: 'enabled', budget_tokens: thinkingBudget };
+      // Soft signal: keep template thinking on; hard cap is impossible on LM Studio,
+      // so we rely on max_tokens + system prompt to bound the model's reasoning.
+      body.chat_template_kwargs = { enable_thinking: true };
     }
 
     let response: Response;

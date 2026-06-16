@@ -43,15 +43,26 @@ export abstract class LLMProvider {
       }
 
       if (m.role === 'assistant' && m.toolCalls && m.toolCalls.length > 0) {
-        // Assistant message that requested tool calls
+        // Assistant message that requested tool calls — strip any leaked <think>
         base.tool_calls = m.toolCalls;
-        base.content = typeof m.content === 'string' && m.content ? m.content : null;
+        const c = typeof m.content === 'string' ? this.stripThinkBlocks(m.content) : '';
+        base.content = c || null;
         return base;
       }
 
-      // Regular user/assistant/system message
-      base.content = m.content;
+      // Regular user/assistant/system message — strip stray <think>...</think>
+      // blocks so earlier reasoning is never re-fed and never primes the model
+      // to think longer on subsequent turns.
+      if (m.role === 'assistant' && typeof m.content === 'string') {
+        base.content = this.stripThinkBlocks(m.content);
+      } else {
+        base.content = m.content;
+      }
       return base;
     });
+  }
+
+  private stripThinkBlocks(text: string): string {
+    return text.replace(/<think>[\s\S]*?<\/think>\s*/g, '').trim();
   }
 }
