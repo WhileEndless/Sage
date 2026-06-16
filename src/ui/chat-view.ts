@@ -628,9 +628,14 @@ export class ChatView extends ItemView {
 
     // ── Trailing per-turn reminder ───────────────────────────────
     // Hidden system note inserted right before the last user message.
-    // Carries the thinking-budget reminder so the model sees it FRESH
-    // each turn (not buried 8k tokens up in the main system prompt).
-    const reminderText = contextBuilder.buildTrailingReminder(settings);
+    // Carries thinking-budget hint + (when an action verb is detected
+    // in the user's text) a HARD push to skip deliberation.
+    const lastUserForReminder = [...allMessages].reverse().find(m => m.role === 'user');
+    const lastUserText =
+      typeof lastUserForReminder?.content === 'string'
+        ? lastUserForReminder.content
+        : ((lastUserForReminder?.content as ContentPart[])?.find(p => p.type === 'text') as TextPart | undefined)?.text ?? '';
+    const reminderText = contextBuilder.buildTrailingReminder(settings, lastUserText);
     if (reminderText) {
       let lastUserIdx = -1;
       for (let i = allMessages.length - 1; i >= 0; i--) {

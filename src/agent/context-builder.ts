@@ -73,30 +73,54 @@ export class ContextBuilder {
   }
 
   /** Build the per-turn trailing system reminder (budget + decisive action). */
-  buildTrailingReminder(settings: LLMAssistantSettings): string {
+  buildTrailingReminder(settings: LLMAssistantSettings, lastUserText = ''): string {
     const lines: string[] = [];
 
-    // Always: bias toward decisive action (Gemma 4 tends to overthink)
-    lines.push(
-      '[Hatırlatma] KISA düşün. Eylem fiili açıksa (yap, güncelle, sil, taşı, ' +
-      'işaretle) doğrudan tool çağır — niyet açıklamasını uzatma. Belirsizlik ' +
-      'yoksa "Anladığım:" cümlesi YAZMA, sadece uygula. Düşünceni 2-3 cümleyi ' +
-      'aşma.',
-    );
+    const isActionRequest = this.detectActionVerb(lastUserText);
+
+    if (isActionRequest) {
+      // Action verb detected — push HARD for immediate tool call
+      lines.push(
+        '[KRİTİK] Kullanıcı mesajında EYLEM FİİLİ var. Düşünme yasaktır. ' +
+        'Niyet analizi YAPMA. "Looking at...", "The user wants..." YAZMA. ' +
+        'Doğrudan: 1) get_active_note çağır, 2) write_note ile değişikliği uygula, ' +
+        '3) tek cümle yanıt ver. Başka hiçbir şey yapma.',
+      );
+    } else {
+      lines.push(
+        '[Hatırlatma] Kısa ve net yanıtla. Niyet açıklamasını uzatma.',
+      );
+    }
 
     if (settings.thinkingBudget === -1) {
-      lines.push(
-        'Düşünme KAPALI: <think> bloğu açma, reasoning yapma. /no_think',
-      );
+      lines.push('Düşünme KAPALI: <think> açma. /no_think');
     } else if (settings.thinkingBudget > 0) {
-      const approxWords = Math.round(settings.thinkingBudget / 4);
       lines.push(
-        `Düşünme bütçen ~${settings.thinkingBudget} token (~${approxWords} kelime). ` +
-        `Önceki turlardaki reasoning'i tekrar etme. Bütçe dolarsa düşünmeyi hemen kes.`,
+        `Düşünme bütçen ~${settings.thinkingBudget} token. ` +
+        `Bütçeyi aşma; aşıyorsan kes.`,
       );
     }
 
     return lines.join('\n');
+  }
+
+  /** Detects whether the user's latest message clearly asks for a mutation. */
+  private detectActionVerb(text: string): boolean {
+    if (!text) return false;
+    const lower = text.toLowerCase();
+    // Action stems (Turkish + English). Word-boundary match to avoid noise.
+    const stems = [
+      'yap', 'et', 'güncelle', 'sil', 'kaldır', 'taşı', 'ekle', 'çıkar',
+      'işaretle', 'tamamla', 'bitir', 'düzenle', 'yeniden adlandır',
+      'değiştir', 'oluştur', 'yaz', 'kopyala', 'birleştir',
+      'update', 'delete', 'remove', 'move', 'add', 'mark', 'complete',
+      'rename', 'edit', 'write', 'create',
+    ];
+    for (const stem of stems) {
+      const re = new RegExp(`\\b${stem}`, 'i');
+      if (re.test(lower)) return true;
+    }
+    return false;
   }
 
   buildRAGContext(chunks: Array<VaultChunk & { score: number }>): string {
