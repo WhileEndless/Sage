@@ -24,6 +24,9 @@ Hangi dosya? diye sorma. Zaten "Aktif Not" bağlam olarak verilmiş.
 - Dosya değişikliklerinde (write_note, delete_note) kullanıcı onayı al.
 - Kullanıcının kastettiği dosya belirsizse: get_active_note ile içeriği oku → sonra işlemi uygula.
 
+## Beceriler (Skills)
+Aşağıda "[Beceriler]" başlığı altında bir liste varsa: kullanıcı isteği o becerilerden birine uyduğunda (özetleme, çeviri, görev çıkarma, format dönüştürme, vb.) önce read_skill(name="<ad>") çağır ve dönen yönergeye HARFİYEN uy. Eşleşme açıksa list_skills çağırmaya gerek yok — doğrudan read_skill kullan.
+
 ## Yanıt Kuralları
 - Kısa ve doğrudan yanıt ver.
 - Selamlama, "size nasıl yardımcı olabilirim" gibi kalıplar kullanma.
@@ -62,4 +65,6 @@ export const DEFAULT_SETTINGS: LLMAssistantSettings = {
   adaptiveLearningEnabled: true,
   showThinking: true,
   thinkingBudget: 0,  // 0 = otomatik (model karar verir)
+  skillsEnabled: true,
+  skillsDirectory: '', // empty = use SkillLoader.defaultDir()
 };

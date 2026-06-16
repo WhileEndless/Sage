@@ -5,6 +5,7 @@ import type { ApprovalQueue } from '../../permissions/approval-queue';
 import type { UserMemory } from '../user-memory';
 import type { StyleProfileAnalyzer } from '../style-profile';
 import type { LLMProvider } from '../../api/base';
+import type { SkillLoader } from '../../skills/loader';
 
 export interface ToolDefinition {
   name: string;
@@ -24,6 +25,7 @@ export interface ToolContext {
   styleProfile: StyleProfileAnalyzer;
   provider?: LLMProvider;
   settings: LLMAssistantSettings;
+  skillLoader: SkillLoader;
 }
 
 export abstract class BaseTool {

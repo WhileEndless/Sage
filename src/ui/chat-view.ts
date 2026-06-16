@@ -514,7 +514,13 @@ export class ChatView extends ItemView {
     const cursor = view?.editor?.getCursor();
     const cursorInfo = cursor ? `L${cursor.line + 1}:${cursor.ch + 1}` : '';
 
-    const systemPrompt = contextBuilder.buildSystemPrompt(settings, memEntries, styleHints, activeFile, cursorInfo);
+    // Load skills catalog (cached internally) for system prompt injection
+    let skills: import('../skills/loader').SkillMeta[] = [];
+    if (settings.skillsEnabled) {
+      try { skills = await toolContext.skillLoader.list(); } catch { skills = []; }
+    }
+
+    const systemPrompt = contextBuilder.buildSystemPrompt(settings, memEntries, styleHints, activeFile, cursorInfo, skills);
 
     let ragContext = '';
     if (this.useRag && settings.ragEnabled) {

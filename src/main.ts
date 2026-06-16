@@ -42,6 +42,10 @@ import { RecallMemoryTool } from './agent/tools/recall-memory';
 import { ForgetMemoryTool } from './agent/tools/forget-memory';
 import { GrantPermissionTool } from './agent/tools/grant-permission';
 import { GetStyleProfileTool } from './agent/tools/get-style-profile';
+import { ListSkillsTool } from './agent/tools/list-skills';
+import { ReadSkillTool } from './agent/tools/read-skill';
+import { SearchSkillsTool } from './agent/tools/search-skills';
+import { SkillLoader } from './skills/loader';
 import { ChatView, CHAT_VIEW_TYPE, type ChatViewDeps } from './ui/chat-view';
 import { LLMSettingsTab } from './ui/settings-tab';
 import { StatusBarManager } from './ui/status-bar';
@@ -75,6 +79,7 @@ export default class LLMAssistantPlugin extends Plugin {
   styleProfileAnalyzer!: StyleProfileAnalyzer;
   contextBuilder!: ContextBuilder;
   toolExecutor!: ToolExecutor;
+  skillLoader!: SkillLoader;
 
   private stopIndexerWatcher: (() => void) | null = null;
   private pluginData: PluginData | null = null;
@@ -145,6 +150,20 @@ export default class LLMAssistantPlugin extends Plugin {
 
     // Tool executor (with vault checkpoint support)
     this.toolExecutor = new ToolExecutor(new VaultCheckpoint(this.app));
+
+    // Skills: bootstrap default skills on first run
+    const skillsDir = this.settings.skillsDirectory.trim() || SkillLoader.defaultDir();
+    this.skillLoader = new SkillLoader(skillsDir);
+    if (this.settings.skillsEnabled) {
+      try {
+        const { created } = await this.skillLoader.bootstrap();
+        if (created > 0) {
+          new Notice(`LLM Assistant: ${created} varsayılan beceri yüklendi.`);
+        }
+      } catch (e) {
+        console.warn('[LLM Assistant] Skill bootstrap failed:', e);
+      }
+    }
     this.registerTools();
 
     // Chat view
@@ -249,6 +268,9 @@ export default class LLMAssistantPlugin extends Plugin {
         await this.permissionStore.add({ pattern, readMode: r, writeMode: w, deleteMode: d });
       }),
       new GetStyleProfileTool(),
+      new ListSkillsTool(),
+      new ReadSkillTool(),
+      new SearchSkillsTool(),
     ];
     tools.forEach(tool => this.toolExecutor.register(tool));
     void toolContext;
@@ -263,6 +285,7 @@ export default class LLMAssistantPlugin extends Plugin {
       styleProfile: this.styleProfileAnalyzer,
       provider: this.provider ?? undefined,
       settings: this.settings,
+      skillLoader: this.skillLoader,
     };
   }
 

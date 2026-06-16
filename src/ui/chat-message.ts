@@ -25,6 +25,9 @@ const TOOL_ICONS: Record<string, string> = {
   forget_memory:     'eraser',
   grant_permission:  'key',
   get_style_profile: 'bar-chart-2',
+  list_skills:       'sparkles',
+  read_skill:        'book-open',
+  search_skills:     'search',
 };
 
 const TOOL_LABELS: Record<string, string> = {
@@ -51,6 +54,9 @@ const TOOL_LABELS: Record<string, string> = {
   forget_memory:     'Hafızadan sil',
   grant_permission:  'İzin ver',
   get_style_profile: 'Stil profili',
+  list_skills:       'Becerileri listele',
+  read_skill:        'Beceri yükle',
+  search_skills:     'Beceri ara',
 };
 
 function toolIcon(name: string): string  { return TOOL_ICONS[name] ?? 'settings'; }

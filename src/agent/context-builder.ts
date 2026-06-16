@@ -1,5 +1,6 @@
-import type { ChatMessage, LLMAssistantSettings, MemoryEntry, StyleProfile, VaultChunk } from '../types';
+import type { ChatMessage, LLMAssistantSettings, MemoryEntry, VaultChunk } from '../types';
 import type { TFile } from 'obsidian';
+import type { SkillMeta } from '../skills/loader';
 
 export class ContextBuilder {
   buildSystemPrompt(
@@ -8,6 +9,7 @@ export class ContextBuilder {
     styleHints: string,
     activeFile: TFile | null,
     cursorInfo: string,
+    skills: SkillMeta[] = [],
   ): string {
     const parts: string[] = [];
 
@@ -24,6 +26,18 @@ export class ContextBuilder {
     }
 
     if (styleHints) parts.push(`[Yazım tercihleri]\n${styleHints}`);
+
+    // Skills — show a condensed catalog so the model knows what's available
+    // without an extra round-trip. Full body is fetched via read_skill.
+    if (settings.skillsEnabled && skills.length > 0) {
+      const lines = skills.slice(0, 30).map(s => `- ${s.name} — ${s.description}`);
+      parts.push(
+        `\n[Beceriler — Tekrarlayan görevler için yönergeler]\n` +
+        lines.join('\n') +
+        `\n\nKullanım: Bir görev burada listelenen bir beceriye uyuyorsa, ` +
+        `önce read_skill(name="<ad>") ile yönergeyi yükle, sonra ona göre yanıtla.`,
+      );
+    }
 
     if (activeFile) {
       const mtime = new Date(activeFile.stat.mtime).toLocaleString('tr-TR');
