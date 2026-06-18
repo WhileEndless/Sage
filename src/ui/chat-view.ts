@@ -602,7 +602,7 @@ export class ChatView extends ItemView {
         const chunks = await vectorStore.getChunksWithEmbeddings();
         const { embeddings } = await embedProvider.embed([queryText]);
         const results = embeddings[0]?.length
-          ? VectorSearch.search(embeddings[0], chunks, settings.ragTopK)
+          ? VectorSearch.search(embeddings[0], queryText, chunks, settings.ragTopK)
           : VectorSearch.tfidfSearch(queryText, chunks, settings.ragTopK);
         ragContext = contextBuilder.buildRAGContext(results);
       }

@@ -54,7 +54,7 @@ export class SearchVaultTool extends BaseTool {
     let results: Array<VaultChunk & { score: number }>;
     const { embeddings } = await this.embedProvider.embed([query]);
     if (embeddings[0]?.length) {
-      results = VectorSearch.search(embeddings[0], scoped, Number(topK));
+      results = VectorSearch.search(embeddings[0], query, scoped, Number(topK));
     } else {
       results = VectorSearch.tfidfSearch(query, scoped, Number(topK));
     }

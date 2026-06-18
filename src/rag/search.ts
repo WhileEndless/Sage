@@ -2,6 +2,8 @@ import type { VaultChunk } from '../types';
 
 export type ScoredChunk = VaultChunk & { score: number };
 
+const NAME_MATCH_WEIGHT = 0.5;
+
 export class VectorSearch {
   static cosineSimilarity(a: number[], b: number[]): number {
     if (a.length !== b.length || a.length === 0) return 0;
@@ -15,10 +17,15 @@ export class VectorSearch {
     return denom === 0 ? 0 : dot / denom;
   }
 
-  static search(queryEmbedding: number[], chunks: VaultChunk[], topK: number): ScoredChunk[] {
+  static search(queryEmbedding: number[], query: string, chunks: VaultChunk[], topK: number): ScoredChunk[] {
+    const queryTerms = this.tokenize(query);
     return chunks
       .filter(c => c.embedding && c.embedding.length > 0)
-      .map(c => ({ ...c, score: this.cosineSimilarity(queryEmbedding, c.embedding!) }))
+      .map(c => {
+        const sem = this.cosineSimilarity(queryEmbedding, c.embedding!);
+        const score = sem + this.nameMatchScore(queryTerms, c) * NAME_MATCH_WEIGHT;
+        return { ...c, score };
+      })
       .sort((a, b) => b.score - a.score)
       .slice(0, topK);
   }
@@ -29,7 +36,7 @@ export class VectorSearch {
 
     const docFreq = new Map<string, number>();
     const tokenizedDocs = chunks.map(c => {
-      const terms = this.tokenize(c.content);
+      const terms = [...this.tokenize(c.content), ...this.nameTokens(c)];
       const unique = new Set(terms);
       unique.forEach(t => docFreq.set(t, (docFreq.get(t) ?? 0) + 1));
       return terms;
@@ -57,5 +64,21 @@ export class VectorSearch {
 
   private static tokenize(text: string): string[] {
     return text.toLowerCase().split(/[\s\p{P}]+/u).filter(t => t.length > 1);
+  }
+
+  // Tokens from the file path (folder segments + file name) and heading path,
+  // so notes can be found by their location/name even if the body doesn't mention it.
+  private static nameTokens(chunk: VaultChunk): string[] {
+    const path = chunk.filePath.replace(/\.md$/i, '').replace(/\//g, ' ');
+    return this.tokenize(`${path} ${chunk.headingPath.join(' ')}`);
+  }
+
+  // Fraction of query terms (0..1) that match the chunk's name/path tokens.
+  private static nameMatchScore(queryTerms: string[], chunk: VaultChunk): number {
+    if (queryTerms.length === 0) return 0;
+    const tokens = new Set(this.nameTokens(chunk));
+    let hits = 0;
+    for (const t of queryTerms) if (tokens.has(t)) hits++;
+    return hits / queryTerms.length;
   }
 }

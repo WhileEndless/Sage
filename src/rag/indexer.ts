@@ -56,7 +56,7 @@ export class VaultIndexer {
     const tags = (cache?.tags ?? []).map(t => t.tag);
 
     const rawChunks = this.chunker.chunk(content);
-    const texts = rawChunks.map(c => `${c.headingPath.join(' > ')}\n${c.content}`);
+    const texts = rawChunks.map(c => `${file.path}\n${c.headingPath.join(' > ')}\n${c.content}`);
 
     const { embeddings } = await this.embedProvider.embed(texts);
 
