@@ -4,13 +4,13 @@ export class SearchSkillsTool extends BaseTool {
   readonly definition: ToolDefinition = {
     name: 'search_skills',
     description:
-      'Becerileri (skills) sorguya veya etikete göre filtreler. Çok sayıda beceri olduğunda ' +
-      'list_skills yerine bunu kullan. query metni isim/açıklama/etiket içinde aranır.',
+      'Filters skills by query or tag. When there are many skills, ' +
+      'use this instead of list_skills. The query text is searched within name/description/tags.',
     parameters: {
       type: 'object',
       properties: {
-        query: { type: 'string', description: 'Aranacak metin (boş bırakılırsa sadece tag filtresi uygulanır)' },
-        tag:   { type: 'string', description: 'Sadece bu etikete sahip becerileri döndür' },
+        query: { type: 'string', description: 'Text to search for (if left empty, only the tag filter is applied)' },
+        tag:   { type: 'string', description: 'Return only skills that have this tag' },
       },
     },
   };
@@ -19,12 +19,12 @@ export class SearchSkillsTool extends BaseTool {
     const { query = '', tag = '' } = args as { query?: string; tag?: string };
     const results = await context.skillLoader.search(query, tag);
     if (results.length === 0) {
-      return `Eşleşme yok${query ? ` (sorgu: "${query}")` : ''}${tag ? ` (etiket: "${tag}")` : ''}.`;
+      return `No matches${query ? ` (query: "${query}")` : ''}${tag ? ` (tag: "${tag}")` : ''}.`;
     }
     const lines = results.map(s => {
       const tags = s.tags.length ? ` [${s.tags.join(', ')}]` : '';
       return `- ${s.name}${tags} — ${s.description}`;
     });
-    return `${results.length} sonuç:\n${lines.join('\n')}\n\nDetay için: read_skill(name="<ad>")`;
+    return `${results.length} results:\n${lines.join('\n')}\n\nFor details: read_skill(name="<name>")`;
   }
 }

@@ -4,12 +4,12 @@ import { BaseTool, type ToolDefinition, type ToolContext } from './base-tool';
 export class AppendNoteTool extends BaseTool {
   readonly definition: ToolDefinition = {
     name: 'append_note',
-    description: 'Bir notun sonuna metin ekler.',
+    description: 'Appends text to the end of a note.',
     parameters: {
       type: 'object',
       properties: {
-        path: { type: 'string', description: 'Not yolu' },
-        content: { type: 'string', description: 'Eklenecek metin' },
+        path: { type: 'string', description: 'Note path' },
+        content: { type: 'string', description: 'Text to append' },
       },
       required: ['path', 'content'],
     },
@@ -21,7 +21,7 @@ export class AppendNoteTool extends BaseTool {
     if (!perm.allowed) return perm.reason!;
 
     const file = context.app.vault.getAbstractFileByPath(path) as TFile | null;
-    if (!file) return `Hata: "${path}" bulunamadı.`;
+    if (!file) return `Error: "${path}" not found.`;
 
     const existing = await context.app.vault.cachedRead(file);
     const newContent = existing + '\n' + content;
@@ -30,15 +30,15 @@ export class AppendNoteTool extends BaseTool {
       const result = await context.approvalQueue.enqueue({
         toolName: 'append_note',
         targetPath: path,
-        description: 'Notun sonuna ekleme yapılıyor',
+        description: 'Appending to the end of the note',
         oldContent: existing,
         newContent,
       });
-      if (!result.approved) return 'Reddedildi.';
+      if (!result.approved) return 'Rejected.';
       await context.app.vault.modify(file, result.editedContent ?? newContent);
     } else {
       await context.app.vault.modify(file, newContent);
     }
-    return `"${path}" dosyasına eklendi.`;
+    return `Appended to "${path}".`;
   }
 }

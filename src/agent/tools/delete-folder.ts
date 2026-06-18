@@ -4,11 +4,11 @@ import { BaseTool, type ToolDefinition, type ToolContext } from './base-tool';
 export class DeleteFolderTool extends BaseTool {
   readonly definition: ToolDefinition = {
     name: 'delete_folder',
-    description: 'Bir klasörü ve tüm içeriğini siler. Kullanıcı onayı zorunludur.',
+    description: 'Deletes a folder and all of its contents. User approval is required.',
     parameters: {
       type: 'object',
       properties: {
-        path: { type: 'string', description: 'Silinecek klasör yolu' },
+        path: { type: 'string', description: 'Path of the folder to delete' },
       },
       required: ['path'],
     },
@@ -20,19 +20,19 @@ export class DeleteFolderTool extends BaseTool {
     if (!perm.allowed) return perm.reason!;
 
     const folder = context.app.vault.getAbstractFileByPath(path) as TFolder | null;
-    if (!folder) return `Hata: "${path}" bulunamadı.`;
+    if (!folder) return `Error: "${path}" not found.`;
 
     const files = context.app.vault.getMarkdownFiles().filter(f => f.path.startsWith(path + '/'));
     const result = await context.approvalQueue.enqueue({
       toolName: 'delete_folder',
       targetPath: path,
-      description: 'Klasör siliniyor',
+      description: 'Deleting folder',
       isDangerous: true,
       itemCount: files.length,
     });
-    if (!result.approved) return 'Silme reddedildi.';
+    if (!result.approved) return 'Deletion rejected.';
 
     await context.app.vault.trash(folder, true);
-    return `"${path}" klasörü (${files.length} dosya) çöp kutusuna taşındı.`;
+    return `Folder "${path}" (${files.length} files) moved to trash.`;
   }
 }

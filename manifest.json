@@ -1,9 +1,10 @@
 {
-  "id": "obsidian-llm-assistant",
-  "name": "LLM Assistant",
-  "version": "1.0.0",
+  "id": "sage",
+  "name": "Sage",
+  "version": "0.1.0",
   "minAppVersion": "1.4.0",
-  "description": "Local LLM assistant with RAG, permissions, and memory",
-  "author": "ahmetcan",
+  "description": "Local AI assistant for your vault: chat over Ollama/LM Studio, RAG search, PDF & DOCX reading, agent tools, permissions, and memory.",
+  "author": "Ahmetcan Akçay",
+  "authorUrl": "https://github.com/WhileEndless",
   "isDesktopOnly": true
 }

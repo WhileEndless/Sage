@@ -1,4 +1,4 @@
-# Obsidian LLM Assistant — Makefile
+# Sage — Makefile
 #
 # Kullanım:
 #   make            → Bağımlılıkları kur ve eklentiyi derle
@@ -15,7 +15,7 @@
 
 SHELL := /bin/bash
 
-PLUGIN_ID  := obsidian-llm-assistant
+PLUGIN_ID  := sage
 DIST_FILES := main.js manifest.json styles.css
 VAULT_CONFIG := $(HOME)/.obsidian-llm-vault
 
@@ -70,7 +70,7 @@ install: build ## Eklentiyi VAULT klasörüne kopyala
 	echo "$$VAULT" > "$(VAULT_CONFIG)"; \
 	echo ""; \
 	echo "✓ Kuruldu: $$TARGET"; \
-	echo "  Obsidian → Ayarlar → Üçüncü taraf eklentileri → \"LLM Assistant\" → Etkinleştir"
+	echo "  Obsidian → Ayarlar → Üçüncü taraf eklentileri → \"Sage\" → Etkinleştir"
 
 reinstall: ## Build atlamadan sadece kopyala (hızlı dev kurulum)
 	@if [ -z "$$VAULT" ] && [ -f "$(VAULT_CONFIG)" ]; then \

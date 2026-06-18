@@ -3,13 +3,13 @@ import { BaseTool, type ToolDefinition, type ToolContext } from './base-tool';
 export class GetStyleProfileTool extends BaseTool {
   readonly definition: ToolDefinition = {
     name: 'get_style_profile',
-    description: 'Kullanıcının yazış stili profilini döndürür.',
+    description: 'Returns the user\'s writing style profile.',
     parameters: { type: 'object', properties: {} },
   };
 
   async execute(_args: unknown, context: ToolContext): Promise<string> {
     const profile = context.styleProfile.getProfile();
-    if (!profile) return 'Stil profili henüz oluşturulmadı.';
+    if (!profile) return 'Style profile has not been created yet.';
 
     const hours = profile.writingHours
       .map((count, h) => ({ h, count }))
@@ -19,14 +19,14 @@ export class GetStyleProfileTool extends BaseTool {
       .join(', ');
 
     return [
-      `Ortalama cümle uzunluğu: ${profile.avgSentenceLength.toFixed(1)} kelime`,
-      `Format tercihi: ${profile.prefersBullets ? 'Madde listesi' : 'Paragraf'}`,
-      `Başlık derinliği: H${profile.headingDepth}`,
-      `Sık kullanılan etiketler: ${profile.commonTags.slice(0, 5).join(', ') || 'yok'}`,
-      `En çok yazılan saatler: ${hours}`,
-      `Ortalama not uzunluğu: ${Math.round(profile.avgNoteLength)} karakter`,
-      `Türkçe içerik oranı: %${(profile.turkishRatio * 100).toFixed(0)}`,
-      `Son analiz: ${new Date(profile.lastAnalyzed).toLocaleString('tr-TR')}`,
+      `Average sentence length: ${profile.avgSentenceLength.toFixed(1)} words`,
+      `Format preference: ${profile.prefersBullets ? 'Bullet list' : 'Paragraph'}`,
+      `Heading depth: H${profile.headingDepth}`,
+      `Frequently used tags: ${profile.commonTags.slice(0, 5).join(', ') || 'none'}`,
+      `Most active writing hours: ${hours}`,
+      `Average note length: ${Math.round(profile.avgNoteLength)} characters`,
+      `Turkish content ratio: ${(profile.turkishRatio * 100).toFixed(0)}%`,
+      `Last analyzed: ${new Date(profile.lastAnalyzed).toLocaleString('tr-TR')}`,
     ].join('\n');
   }
 }

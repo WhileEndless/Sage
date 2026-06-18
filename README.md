@@ -1,112 +1,120 @@
-# LLM Assistant for Obsidian
+# Sage
 
-Yerel LLM (Ollama / LM Studio) ile çalışan, vault'unuza erişebilen,
-RAG arama yapabilen ve düzenli izin yönetimine sahip bir Obsidian
-asistan eklentisi.
+*[English](README.md) · [Türkçe](README.tr.md)*
 
-## Özellikler
+A local-first AI assistant plugin for Obsidian. It runs on your own LLM
+(Ollama / LM Studio), reads and edits your vault through tools, searches it
+with RAG, reads PDF/DOCX documents, and respects a folder-based permission
+system — nothing leaves your machine.
 
-- **Yerel LLM** — Ollama veya LM Studio üzerinde çalışan herhangi bir model
-- **Reasoning desteği** — `<think>` blokları + reasoning_content (DeepSeek-R1, Qwen3, QwQ)
-- **Düşünme bütçesi** — chat üzerinden hızlı seçim (Otomatik / Hızlı / Normal / Derin / Kapalı)
-- **Araç kullanımı** — Notları okuma, yazma, taşıma, klasör ağacı, web fetch, hafıza
-- **Vault checkpoint** — Değişikliklerden önce otomatik git commit (vault'ta geri dön)
-- **RAG** — Vector store + embedding tabanlı vault araması (klasör filtreli)
-- **İzin sistemi** — Klasör bazlı oku/yaz/sil onayları, git-style diff önizleme
-- **Sohbet yönetimi** — Çoklu thread, otomatik isimlendirme, markdown export
-- **Live markdown** — Streaming sırasında markdown anlık render
-- **Inline öneri** — Editör içi ghost text tamamlama
+## Features
 
-## Gereksinimler
+- **Local LLM** — any model running on Ollama or LM Studio
+- **Reasoning support** — `<think>` blocks + `reasoning_content` (DeepSeek-R1, Qwen3, QwQ)
+- **Thinking budget** — quick selector in chat (Auto / Fast / Normal / Deep / Off)
+- **Tool use** — read/write/move notes, folder tree, web fetch, memory, and more
+- **Document reading** — extract and read PDF and DOCX files (paginated, page-aware), plus direct access to PDFs embedded inside a note
+- **Windowed reading** — page through long notes/documents with offset/limit, and locate text in a file with `find_in_note`
+- **Vault checkpoint** — automatic git commit before each change (revert from inside the vault)
+- **RAG** — vector store + embedding-based vault search (with folder scoping); indexes Markdown, PDF, DOCX and plain-text files
+- **Permission system** — per-folder read/write/delete approvals with git-style diff preview
+- **Chat management** — multiple threads, auto-naming, markdown export
+- **Live markdown** — markdown rendered while streaming
+- **Inline suggestion** — in-editor ghost-text completion
+
+## Requirements
 
 - **Obsidian** 1.4.0+
-- **Node.js** 18+ (build için; son kullanıcı için gerekli değil)
-- **LM Studio** veya **Ollama** — yerel olarak çalışan en az bir LLM
+- **Node.js** 18+ (for building; not needed by end users)
+- **LM Studio** or **Ollama** — at least one locally running LLM
 
-## Kurulum
+## Installation
 
-### Yöntem 1 — Hazır paketten (en kolay)
+### Option 1 — From a release (easiest)
 
-1. [Releases sayfasından](https://github.com/whileendless/obsidian-llm-assistant/releases) en son `.zip` dosyasını indir
-2. Zip'i aç → içindeki dosyaları vault'unun şu klasörüne kopyala:
+1. Download the latest `.zip` from the [Releases page](https://github.com/WhileEndless/Sage/releases)
+2. Unzip it and copy the files into your vault at:
    ```
-   <vault>/.obsidian/plugins/obsidian-llm-assistant/
+   <vault>/.obsidian/plugins/sage/
    ```
-3. Obsidian'ı aç → **Ayarlar → Üçüncü taraf eklentiler → "LLM Assistant"** → Etkinleştir
+3. Open Obsidian → **Settings → Community plugins → "Sage"** → Enable
 
-### Yöntem 2 — Kaynaktan derle (`make` ile)
+### Option 2 — Build from source (`make`)
 
 ```bash
-git clone https://github.com/whileendless/obsidian-llm-assistant.git
-cd obsidian-llm-assistant
+git clone https://github.com/WhileEndless/Sage.git
+cd Sage
 
-# Ortam kontrolü (opsiyonel)
+# Environment check (optional)
 make doctor
 
-# Bağımlılıkları kur + derle + vault'a kur
+# Install dependencies + build + install into the vault
 make install VAULT="$HOME/Documents/Obsidian Vault"
 ```
 
-`VAULT` yolu `~/.obsidian-llm-vault` dosyasına kaydedilir — sonraki kurulumlarda sadece `make install` yeterli.
+The `VAULT` path is saved to `~/.obsidian-llm-vault`, so later you can just run `make install`.
 
-### Yöntem 3 — Manuel derleme
+### Option 3 — Manual build
 
 ```bash
 npm install
 npm run build
-# main.js, styles.css, manifest.json dosyalarını vault'a kopyala
+# copy main.js, styles.css, manifest.json into your vault
 ```
 
-## Makefile Komutları
+## Makefile commands
 
-| Komut | Açıklama |
+| Command | Description |
 |---|---|
-| `make` | Bağımlılıkları kur + derle |
-| `make install VAULT=...` | Eklentiyi vault'a kur (VAULT yolu kaydedilir) |
-| `make reinstall` | Build atlayıp sadece kopyala (hızlı dev) |
-| `make dev` | Canlı izleme modu (kaydedildikçe derle) |
-| `make package` | Dağıtım için `release/` altında zip üret |
-| `make clean` | `main.js`, `node_modules`, `release/` sil |
-| `make doctor` | Ortam kontrolü (Node, npm, vault yolu) |
-| `make help` | Tüm komutları listele |
+| `make` | Install dependencies + build |
+| `make install VAULT=...` | Install the plugin into the vault (path is remembered) |
+| `make reinstall` | Skip the build and just copy (fast dev loop) |
+| `make dev` | Watch mode (rebuild on save) |
+| `make package` | Produce a distributable zip under `release/` |
+| `make clean` | Remove `main.js`, `node_modules`, `release/` |
+| `make doctor` | Environment check (Node, npm, vault path) |
+| `make help` | List all commands |
 
-## Yapılandırma
+## Configuration
 
-İlk açılışta **Ayarlar → LLM Assistant** sekmesinden:
+On first launch, open **Settings → Sage**:
 
-1. **Backend seç** — Ollama (`http://localhost:11434`) veya LM Studio (`http://localhost:1234`)
-2. **Bağlantıyı test et** — yeşil tik göründüğünde modeller otomatik dolar
-3. **Sohbet modeli** ve **embedding modeli** seç
-4. **Sistem promptu**, **sıcaklık**, **max token** gibi ayarları gerekirse düzenle
+1. **Pick a backend** — Ollama (`http://localhost:11434`) or LM Studio (`http://localhost:1234`)
+2. **Test the connection** — once the green check appears, models load automatically
+3. **Choose a chat model** and an **embedding model**
+4. Adjust **system prompt**, **temperature**, **max tokens**, etc. if needed
 
-İzinler için **Ayarlar → İzin Tablosu** üzerinden klasör bazlı yetkiler tanımlanabilir; tanımsız klasörlerde her işlem onaya düşer.
+Permissions can be defined per folder under **Settings → Permission Table**; any
+operation on an undefined folder falls back to an approval prompt.
 
-## Kullanım
+## Usage
 
-- **Sohbet paneli** — sol kenardaki bot ikonuna tıkla (`Ctrl+P → LLM Assistant`)
-- **Düşünme bütçesi** — chat header'daki 🧠 butonu (5 hazır seviye)
-- **Sohbet geçmişi** — başlık butonu → tüm thread'ler, yeniden adlandırma, silme, markdown export
-- **Inline öneri** — herhangi bir notta `Ctrl+Space` (varsayılan kısayol)
-- **Klasör navigasyonu** — "Bu klasörde en son güncellenen not?" tarzı sorular tek tool çağrısında yanıtlanır
+- **Chat panel** — click the bot icon in the left ribbon (`Ctrl+P → Sage`)
+- **Thinking budget** — the 🧠 button in the chat header (5 presets)
+- **Chat history** — header button → all threads, rename, delete, markdown export
+- **Reading documents** — open a PDF/DOCX and ask the assistant to read/summarize it; it pages through with `read_note` / `get_active_note` and locates text with `find_in_note`
+- **Inline suggestion** — `Ctrl+Space` in any note (default shortcut)
+- **Folder navigation** — questions like "most recently updated note in this folder?" are answered in a single tool call
 
-## Geliştirici Notları
+## Developer notes
 
 - TypeScript + esbuild
-- Yapı: `src/api/` (provider'lar), `src/agent/` (tool executor + tool'lar), `src/rag/` (vector store), `src/ui/` (chat view)
-- `src/agent/tools/` altına yeni `BaseTool` ekleyip `main.ts:registerTools()` listesine koy → otomatik yüklenir
-- Vault checkpoint: ilk mutasyon işleminde vault'ta `.git` başlatılır, her tool çalışmasından önce snapshot alınır (`git log` ile geri dönülebilir)
+- Layout: `src/api/` (providers), `src/agent/` (tool executor + tools), `src/rag/` (vector store + document extraction), `src/ui/` (chat view)
+- Add a new `BaseTool` under `src/agent/tools/` and register it in `main.ts:registerTools()` → it loads automatically
+- Document extraction lives in `src/rag/document-extractor.ts` (PDF via pdf.js, DOCX via mammoth), shared by the reading tools and the RAG indexer
+- Vault checkpoint: a `.git` is initialized in the vault on the first mutating operation, and a snapshot is taken before each tool run (revert via `git log`)
 
-## Sorun Giderme
+## Troubleshooting
 
-| Belirti | Çözüm |
+| Symptom | Fix |
 |---|---|
 | `make: command not found` | `xcode-select --install` (macOS) / `apt install build-essential` (Linux) |
-| `npm: command not found` | https://nodejs.org/ üzerinden Node 18+ kur |
-| Backend bağlantı yok | LM Studio Server / Ollama servisinin çalıştığını doğrula, URL ayarını kontrol et |
-| Modeller listelenmiyor | LM Studio'da en az bir modeli yüklü olmalı; bağlantıyı test et + yenile |
-| Düşünce göstergesi boş | Modelin reasoning desteklediğini (Qwen3, DeepSeek-R1, QwQ) doğrula |
-| İzin penceresi açılmıyor | Status bar'daki turuncu nokta → bekleyen onay var; tıklayıp aç |
+| `npm: command not found` | Install Node 18+ from https://nodejs.org/ |
+| No backend connection | Make sure the LM Studio Server / Ollama service is running; check the URL setting |
+| Models not listed | Load at least one model in LM Studio; test the connection and refresh |
+| Empty thinking indicator | Confirm the model supports reasoning (Qwen3, DeepSeek-R1, QwQ) |
+| Permission dialog doesn't open | Orange dot in the status bar → a pending approval; click to open |
 
-## Lisans
+## License
 
-MIT
+MIT — see [LICENSE](LICENSE).

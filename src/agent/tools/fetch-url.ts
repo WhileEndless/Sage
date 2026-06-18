@@ -9,24 +9,24 @@ export class FetchUrlTool extends BaseTool {
   readonly definition: ToolDefinition = {
     name: 'fetch_url',
     description:
-      'Bir URL\'e HTTP isteği atar ve yanıtı işlenebilir biçimde döndürür. ' +
-      'mode parametresi ile çıktı tipini seç: ' +
-      '"text" (HTML temizlenmiş düz metin — varsayılan haber/makaleler için), ' +
-      '"markdown" (başlık/link/listeler korunarak markdown\'a dönüştürülmüş), ' +
-      '"links" (sadece sayfadaki tüm linkler — text + href), ' +
-      '"metadata" (title, description, og:image gibi sayfa meta\'ları), ' +
-      '"json" (Content-Type application/json ise parse eder), ' +
-      '"html" (ham HTML — sadece debug için), ' +
-      '"auto" (Content-Type\'a göre seçer).',
+      'Sends an HTTP request to a URL and returns the response in a processable form. ' +
+      'Choose the output type with the mode parameter: ' +
+      '"text" (HTML stripped to plain text — default, for news/articles), ' +
+      '"markdown" (converted to markdown, preserving headings/links/lists), ' +
+      '"links" (only all links on the page — text + href), ' +
+      '"metadata" (page metadata such as title, description, og:image), ' +
+      '"json" (parses if Content-Type is application/json), ' +
+      '"html" (raw HTML — for debugging only), ' +
+      '"auto" (chooses based on Content-Type).',
     parameters: {
       type: 'object',
       properties: {
-        url:     { type: 'string', description: 'İstek atılacak URL (http/https)' },
-        mode:    { type: 'string', description: 'Çıktı modu', enum: ['auto', 'text', 'html', 'markdown', 'links', 'metadata', 'json'] },
-        method:  { type: 'string', description: 'HTTP metodu (varsayılan GET)', enum: ['GET', 'POST', 'PUT', 'DELETE'] },
-        body:    { type: 'string', description: 'İstek gövdesi (POST/PUT için)' },
-        headers: { type: 'object', description: 'Ek HTTP başlıkları (Authorization vb.)' },
-        maxLength: { type: 'number', description: 'Yanıt karakter limiti (varsayılan 12000)' },
+        url:     { type: 'string', description: 'URL to request (http/https)' },
+        mode:    { type: 'string', description: 'Output mode', enum: ['auto', 'text', 'html', 'markdown', 'links', 'metadata', 'json'] },
+        method:  { type: 'string', description: 'HTTP method (default GET)', enum: ['GET', 'POST', 'PUT', 'DELETE'] },
+        body:    { type: 'string', description: 'Request body (for POST/PUT)' },
+        headers: { type: 'object', description: 'Additional HTTP headers (Authorization, etc.)' },
+        maxLength: { type: 'number', description: 'Response character limit (default 12000)' },
       },
       required: ['url'],
     },
@@ -56,35 +56,35 @@ export class FetchUrlTool extends BaseTool {
     try {
       parsedUrl = new URL(url);
     } catch {
-      return 'Hata: Geçersiz URL.';
+      return 'Error: Invalid URL.';
     }
     const host = parsedUrl.hostname.toLowerCase();
     if (SSRF_BLOCKED.some(b => host.includes(b) || url.toLowerCase().startsWith(b))) {
-      return 'Hata: Dahili ağ adresleri engellendi.';
+      return 'Error: Internal network addresses are blocked.';
     }
     if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') {
-      return 'Hata: Sadece http/https desteklenir.';
+      return 'Error: Only http/https is supported.';
     }
 
     // ── Permissions ─────────────────────────────────────────────
     const { allowedUrlPatterns, blockedUrlPatterns, fetchMode } = context.settings;
-    if (blockedUrlPatterns.some(p => url.includes(p))) return 'Hata: Bu URL engellendi.';
+    if (blockedUrlPatterns.some(p => url.includes(p))) return 'Error: This URL is blocked.';
     const isAllowed = allowedUrlPatterns.length === 0 || allowedUrlPatterns.some(p => this.matchPattern(url, p));
-    if (fetchMode === 'blocked') return 'Hata: HTTP istekleri engellendi.';
+    if (fetchMode === 'blocked') return 'Error: HTTP requests are blocked.';
     if (fetchMode !== 'auto' || !isAllowed) {
       const result = await context.approvalQueue.enqueue({
         toolName: 'fetch_url',
         targetPath: url,
         description: `${method} ${url}`,
       });
-      if (!result.approved) return 'İstek reddedildi.';
+      if (!result.approved) return 'Request rejected.';
     }
 
     // ── Rate limit ──────────────────────────────────────────────
     const now = Date.now();
     this.requestTimestamps = this.requestTimestamps.filter(t => now - t < 60_000);
     if (this.requestTimestamps.length >= context.settings.maxFetchPerMinute) {
-      return 'Hata: Dakika başına maksimum istek aşıldı.';
+      return 'Error: Maximum requests per minute exceeded.';
     }
     this.requestTimestamps.push(now);
 
@@ -96,13 +96,13 @@ export class FetchUrlTool extends BaseTool {
         method,
         body: body ?? undefined,
         headers: {
-          'User-Agent': 'Obsidian-LLM-Assistant/1.0',
+          'User-Agent': 'Sage/0.1.0',
           ...headers,
         },
         throw: false,
       });
     } catch (e) {
-      return `Hata: ${String(e)}`;
+      return `Error: ${String(e)}`;
     }
 
     const status = response.status;
@@ -114,7 +114,7 @@ export class FetchUrlTool extends BaseTool {
 
     if (status >= 400) {
       const preview = this.squeezeWhitespace(text.slice(0, 500));
-      return `[id=${cacheId}] HTTP ${status} hata\nContent-Type: ${contentType || '(bilinmiyor)'}\n\n${preview}`;
+      return `[id=${cacheId}] HTTP ${status} error\nContent-Type: ${contentType || '(unknown)'}\n\n${preview}`;
     }
 
     return this.renderFromRaw(text, contentType, status, parsedUrl, mode, maxLength, cacheId);
@@ -154,13 +154,13 @@ export class FetchUrlTool extends BaseTool {
     payload = this.squeezeWhitespace(payload);
 
     const trimmed = payload.length > maxLength
-      ? payload.slice(0, maxLength) + `\n\n… (${this.fmtBytes(payload.length - maxLength)} kırpıldı — query_fetch ile farklı modda dene)`
+      ? payload.slice(0, maxLength) + `\n\n… (${this.fmtBytes(payload.length - maxLength)} truncated — try a different mode with query_fetch)`
       : payload;
 
     const header =
       `[id=${cacheId}]  HTTP ${status} · ${contentType || 'unknown'} · ${this.fmtBytes(raw.length)} (${actualMode})\n` +
       `${parsedUrl.href}\n` +
-      `Aynı yanıtı tekrar sorgulamak için: query_fetch(id="${cacheId}", mode="...")\n\n`;
+      `To query the same response again: query_fetch(id="${cacheId}", mode="...")\n\n`;
 
     return header + trimmed;
   }
@@ -272,7 +272,7 @@ export class FetchUrlTool extends BaseTool {
       const text = this.decodeEntities(m[2].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim());
       lines.push(text ? `${text} → ${abs}` : abs);
     }
-    return lines.length === 0 ? '(link bulunamadı)' : lines.join('\n');
+    return lines.length === 0 ? '(no links found)' : lines.join('\n');
   }
 
   /** title, description, og:* and twitter:* tags. */
@@ -299,7 +299,7 @@ export class FetchUrlTool extends BaseTool {
     const canonical = head.match(/<link\s+[^>]*rel=["']canonical["'][^>]*href=["']([^"']+)["']/i)?.[1];
     if (canonical) out.canonical = this.resolveUrl(canonical, base);
 
-    if (Object.keys(out).length === 0) return '(metadata bulunamadı)';
+    if (Object.keys(out).length === 0) return '(no metadata found)';
     return Object.entries(out).map(([k, v]) => `${k}: ${v}`).join('\n');
   }
 

@@ -4,15 +4,15 @@ import type { PermMode, OperationType } from '../../types';
 export class GrantPermissionTool extends BaseTool {
   readonly definition: ToolDefinition = {
     name: 'grant_permission',
-    description: 'Bir klasör veya dosya kalıbı için izin modunu günceller. Kullanıcı onayı gerektirir.',
+    description: 'Updates the permission mode for a folder or file pattern. Requires user approval.',
     parameters: {
       type: 'object',
       properties: {
-        pattern: { type: 'string', description: 'Klasör yolu veya glob kalıbı (örn. "Projects/**")' },
-        readMode: { type: 'string', description: 'Okuma izni', enum: ['auto', 'ask-all', 'blocked'] },
-        writeMode: { type: 'string', description: 'Yazma izni', enum: ['auto', 'ask-write', 'ask-all', 'read-only', 'blocked'] },
-        deleteMode: { type: 'string', description: 'Silme izni', enum: ['auto', 'ask-all', 'blocked'] },
-        persistent: { type: 'string', description: 'Kalıcı olarak kaydet (true/false)', enum: ['true', 'false'] },
+        pattern: { type: 'string', description: 'Folder path or glob pattern (e.g. "Projects/**")' },
+        readMode: { type: 'string', description: 'Read permission', enum: ['auto', 'ask-all', 'blocked'] },
+        writeMode: { type: 'string', description: 'Write permission', enum: ['auto', 'ask-write', 'ask-all', 'read-only', 'blocked'] },
+        deleteMode: { type: 'string', description: 'Delete permission', enum: ['auto', 'ask-all', 'blocked'] },
+        persistent: { type: 'string', description: 'Save permanently (true/false)', enum: ['true', 'false'] },
       },
       required: ['pattern'],
     },
@@ -30,18 +30,18 @@ export class GrantPermissionTool extends BaseTool {
     const result = await context.approvalQueue.enqueue({
       toolName: 'grant_permission',
       targetPath: pattern,
-      description: `İzin güncelleniyor: ${pattern} (oku: ${readMode}, yaz: ${writeMode}, sil: ${deleteMode})`,
+      description: `Updating permissions: ${pattern} (read: ${readMode}, write: ${writeMode}, delete: ${deleteMode})`,
     });
-    if (!result.approved) return 'İzin değişikliği reddedildi.';
+    if (!result.approved) return 'Permission change rejected.';
 
     if (persistent === 'true') {
       await this.savePermCallback(pattern, readMode as PermMode, writeMode as PermMode, deleteMode as PermMode);
-      return `"${pattern}" için kalıcı izinler güncellendi.`;
+      return `Permanent permissions updated for "${pattern}".`;
     } else {
       context.permissionManager.grantSession(pattern, 'read', readMode as PermMode);
       context.permissionManager.grantSession(pattern, 'write', writeMode as PermMode);
       context.permissionManager.grantSession(pattern, 'delete', deleteMode as PermMode);
-      return `"${pattern}" için oturum izinleri güncellendi.`;
+      return `Session permissions updated for "${pattern}".`;
     }
   }
 }

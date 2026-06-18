@@ -3,6 +3,13 @@ import type { VaultChunk } from '../types';
 import { MarkdownChunker } from './chunker';
 import { EmbeddingProvider } from './embeddings';
 import { VectorStore } from './vectorstore';
+import { DocumentExtractor, isExtractable } from './document-extractor';
+
+// Skip extraction for files larger than this (binary PDFs/DOCX can be huge); they remain
+// readable on demand via read_note's windowing, just not auto-indexed.
+const MAX_INDEX_BYTES = 25 * 1024 * 1024;
+// Cap extracted text fed to the embedder so one giant document can't dominate the index.
+const MAX_INDEX_CHARS = 200_000;
 
 export class VaultIndexer {
   private chunker: MarkdownChunker;
@@ -28,7 +35,7 @@ export class VaultIndexer {
   async indexAll(app: App, force = false): Promise<void> {
     if (this.isIndexing) return;
     this.isIndexing = true;
-    const files = app.vault.getMarkdownFiles();
+    const files = app.vault.getFiles().filter(f => isExtractable(f.path));
     let indexed = 0;
 
     for (const file of files) {
@@ -51,7 +58,20 @@ export class VaultIndexer {
   }
 
   async indexFile(file: TFile, app: App): Promise<void> {
-    const content = await app.vault.cachedRead(file);
+    if (file.stat.size > MAX_INDEX_BYTES) {
+      await this.vectorStore.deleteChunksByFile(file.path);
+      return;
+    }
+
+    const extracted = await DocumentExtractor.extract(app, file);
+    if (extracted.kind === 'image' || extracted.kind === 'unsupported' || !extracted.text.trim()) {
+      await this.vectorStore.deleteChunksByFile(file.path);
+      return;
+    }
+
+    const content = extracted.text.length > MAX_INDEX_CHARS
+      ? extracted.text.slice(0, MAX_INDEX_CHARS)
+      : extracted.text;
     const cache = app.metadataCache.getFileCache(file);
     const tags = (cache?.tags ?? []).map(t => t.tag);
 
@@ -80,12 +100,12 @@ export class VaultIndexer {
     let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 
     const ref1 = app.vault.on('modify', (file) => {
-      if (!file.path.endsWith('.md')) return;
+      if (!isExtractable(file.path)) return;
       if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = setTimeout(() => this.indexFile(file as TFile, app), 2000);
     });
     const ref2 = app.vault.on('create', (file) => {
-      if (!file.path.endsWith('.md')) return;
+      if (!isExtractable(file.path)) return;
       if (debounceTimer) clearTimeout(debounceTimer);
       debounceTimer = setTimeout(() => this.indexFile(file as TFile, app), 2000);
     });
@@ -94,7 +114,7 @@ export class VaultIndexer {
     });
     const ref4 = app.vault.on('rename', (file, oldPath) => {
       this.vectorStore.deleteChunksByFile(oldPath);
-      if (file.path.endsWith('.md')) this.indexFile(file as TFile, app);
+      if (isExtractable(file.path)) this.indexFile(file as TFile, app);
     });
 
     this.unsubscribe = () => {

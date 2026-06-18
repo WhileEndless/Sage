@@ -19,7 +19,7 @@ interface JsonRpcResponse {
 }
 
 const PROTOCOL_VERSION = '2025-06-18';
-const CLIENT_INFO = { name: 'obsidian-llm-assistant', version: '1.0.0' };
+const CLIENT_INFO = { name: 'sage', version: '0.1.0' };
 
 export interface McpClientEvents {
   ready: () => void;

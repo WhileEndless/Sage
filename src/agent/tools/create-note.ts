@@ -3,12 +3,12 @@ import { BaseTool, type ToolDefinition, type ToolContext } from './base-tool';
 export class CreateNoteTool extends BaseTool {
   readonly definition: ToolDefinition = {
     name: 'create_note',
-    description: 'Vault\'da yeni bir Obsidian notu oluşturur.',
+    description: 'Creates a new Obsidian note in the vault.',
     parameters: {
       type: 'object',
       properties: {
-        path: { type: 'string', description: 'Oluşturulacak notun vault\'a göre yolu (örn. "Projeler/yeni.md")' },
-        content: { type: 'string', description: 'Notun başlangıç içeriği' },
+        path: { type: 'string', description: 'Path of the note to create, relative to the vault (e.g. "Projects/new.md")' },
+        content: { type: 'string', description: 'Initial content of the note' },
       },
       required: ['path'],
     },
@@ -19,19 +19,19 @@ export class CreateNoteTool extends BaseTool {
     const perm = await this.checkPermission(path, 'write', context);
     if (!perm.allowed) return perm.reason!;
 
-    if (context.app.vault.getAbstractFileByPath(path)) return `Hata: "${path}" zaten mevcut.`;
+    if (context.app.vault.getAbstractFileByPath(path)) return `Error: "${path}" already exists.`;
 
     if (this.needsApproval(path, 'write', context)) {
       const result = await context.approvalQueue.enqueue({
         toolName: 'create_note',
         targetPath: path,
-        description: 'Yeni not oluşturuluyor',
+        description: 'Creating new note',
         newContent: content,
       });
-      if (!result.approved) return 'İşlem reddedildi.';
+      if (!result.approved) return 'Operation rejected.';
     }
 
     await context.app.vault.create(path, content);
-    return `"${path}" oluşturuldu.`;
+    return `"${path}" created.`;
   }
 }

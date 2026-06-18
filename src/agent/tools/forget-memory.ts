@@ -3,11 +3,11 @@ import { BaseTool, type ToolDefinition, type ToolContext } from './base-tool';
 export class ForgetMemoryTool extends BaseTool {
   readonly definition: ToolDefinition = {
     name: 'forget_memory',
-    description: 'Belirtilen ID\'li hafıza girişini siler.',
+    description: 'Deletes the memory entry with the given ID.',
     parameters: {
       type: 'object',
       properties: {
-        id: { type: 'string', description: 'Silinecek hafıza giriş ID\'si (recall_memory\'den alınan)' },
+        id: { type: 'string', description: 'ID of the memory entry to delete (obtained from recall_memory)' },
       },
       required: ['id'],
     },
@@ -17,16 +17,16 @@ export class ForgetMemoryTool extends BaseTool {
     const { id } = args as { id: string };
     const entries = context.userMemory.getAll();
     const entry = entries.find(e => e.id.startsWith(id));
-    if (!entry) return `Hata: "${id}" ID\'li hafıza girişi bulunamadı.`;
+    if (!entry) return `Error: No memory entry found with ID "${id}".`;
 
     const result = await context.approvalQueue.enqueue({
       toolName: 'forget_memory',
       targetPath: id,
-      description: `Hafıza siliniyor: "${entry.content}"`,
+      description: `Deleting memory: "${entry.content}"`,
     });
-    if (!result.approved) return 'Reddedildi.';
+    if (!result.approved) return 'Rejected.';
 
     await context.userMemory.remove(entry.id);
-    return `Hafıza silindi: "${entry.content}"`;
+    return `Memory deleted: "${entry.content}"`;
   }
 }

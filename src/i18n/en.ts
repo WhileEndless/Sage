@@ -1,5 +1,5 @@
 export const en: Record<string, string> = {
-  chatPanel: 'LLM Assistant',
+  chatPanel: 'Sage',
   send: 'Send',
   stop: 'Stop',
   newThread: 'New Chat',

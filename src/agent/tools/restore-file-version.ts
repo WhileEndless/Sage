@@ -4,14 +4,14 @@ export class RestoreFileVersionTool extends BaseTool {
   readonly definition: ToolDefinition = {
     name: 'restore_file_version',
     description:
-      'Bir notu önceki bir sürümüne döndürür. Önce list_file_history ile commit hash\'i bul. ' +
-      'Geri yüklemeden ÖNCE mevcut durum otomatik olarak yeni bir checkpoint olarak kaydedilir, ' +
-      'böylece kullanıcı "ileri" yönde de geri dönebilir.',
+      'Restores a note to a previous version. First find the commit hash with list_file_history. ' +
+      'BEFORE restoring, the current state is automatically saved as a new checkpoint, ' +
+      'so the user can also go "forward" again.',
     parameters: {
       type: 'object',
       properties: {
-        path:   { type: 'string', description: 'Not yolu' },
-        commit: { type: 'string', description: 'Geri dönülecek commit hash (list_file_history\'den)' },
+        path:   { type: 'string', description: 'Note path' },
+        commit: { type: 'string', description: 'Commit hash to revert to (from list_file_history)' },
       },
       required: ['path', 'commit'],
     },
@@ -19,9 +19,9 @@ export class RestoreFileVersionTool extends BaseTool {
 
   async execute(args: unknown, context: ToolContext): Promise<string> {
     const { path, commit } = args as { path: string; commit: string };
-    if (!path || !commit) return 'Hata: path ve commit zorunlu.';
+    if (!path || !commit) return 'Error: path and commit are required.';
     if (!context.vaultCheckpoint.isAvailable()) {
-      return 'Vault git deposu hazır değil.';
+      return 'The vault git repository is not ready.';
     }
 
     // Permission check — restore is a write
@@ -32,9 +32,9 @@ export class RestoreFileVersionTool extends BaseTool {
     const result = await context.approvalQueue.enqueue({
       toolName: 'restore_file_version',
       targetPath: path,
-      description: `"${path}" → ${commit.slice(0, 7)} sürümüne döndürülecek (mevcut durum yedeklenir)`,
+      description: `"${path}" → will be reverted to version ${commit.slice(0, 7)} (current state is backed up)`,
     });
-    if (!result.approved) return 'Geri yükleme reddedildi.';
+    if (!result.approved) return 'Restore rejected.';
 
     const out = await context.vaultCheckpoint.restoreFileVersion(path, commit);
     return out.message;

@@ -3,11 +3,11 @@ import { BaseTool, type ToolDefinition, type ToolContext } from './base-tool';
 export class CreateFolderTool extends BaseTool {
   readonly definition: ToolDefinition = {
     name: 'create_folder',
-    description: 'Vault\'da yeni bir klasör oluşturur.',
+    description: 'Creates a new folder in the vault.',
     parameters: {
       type: 'object',
       properties: {
-        path: { type: 'string', description: 'Oluşturulacak klasör yolu' },
+        path: { type: 'string', description: 'Path of the folder to create' },
       },
       required: ['path'],
     },
@@ -22,12 +22,12 @@ export class CreateFolderTool extends BaseTool {
       const result = await context.approvalQueue.enqueue({
         toolName: 'create_folder',
         targetPath: path,
-        description: 'Klasör oluşturuluyor',
+        description: 'Creating folder',
       });
-      if (!result.approved) return 'Reddedildi.';
+      if (!result.approved) return 'Rejected.';
     }
 
     await context.app.vault.createFolder(path);
-    return `"${path}" klasörü oluşturuldu.`;
+    return `Folder "${path}" created.`;
   }
 }

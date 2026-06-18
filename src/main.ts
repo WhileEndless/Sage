@@ -33,6 +33,7 @@ import { ListFolderTool } from './agent/tools/list-folder';
 import { GetFolderTreeTool } from './agent/tools/get-folder-tree';
 import { SearchVaultTool } from './agent/tools/search-vault';
 import { GetActiveNoteTool } from './agent/tools/get-active-note';
+import { FindInNoteTool } from './agent/tools/find-in-note';
 import { InsertAtCursorTool } from './agent/tools/insert-at-cursor';
 import { ReplaceSelectionTool } from './agent/tools/replace-selection';
 import { ReadImageTool } from './agent/tools/read-image';
@@ -170,10 +171,10 @@ export default class LLMAssistantPlugin extends Plugin {
       try {
         const { created } = await this.skillLoader.bootstrap();
         if (created > 0) {
-          new Notice(`LLM Assistant: ${created} varsayılan beceri yüklendi.`);
+          new Notice(`Sage: ${created} varsayılan beceri yüklendi.`);
         }
       } catch (e) {
-        console.warn('[LLM Assistant] Skill bootstrap failed:', e);
+        console.warn('[Sage] Skill bootstrap failed:', e);
       }
     }
     this.registerTools();
@@ -302,6 +303,7 @@ export default class LLMAssistantPlugin extends Plugin {
       new GetFolderTreeTool(),
       new SearchVaultTool(this.vectorStore, this.embedProvider),
       new GetActiveNoteTool(),
+      new FindInNoteTool(),
       new InsertAtCursorTool(),
       new ReplaceSelectionTool(),
       new ReadImageTool(),

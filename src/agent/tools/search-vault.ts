@@ -8,17 +8,17 @@ export class SearchVaultTool extends BaseTool {
   readonly definition: ToolDefinition = {
     name: 'search_vault',
     description:
-      "Vault'daki notlarda semantik/kelime araması yapar ve en alakalı içerikleri döndürür. " +
-      "İsteğe bağlı folder parametresiyle aramayı belirli bir klasörle sınırlayabilirsin. " +
-      "Örnek: folder='Projects/Web' ile sadece o klasördeki notlarda ara.",
+      "Performs a semantic/keyword search over the notes in the vault and returns the most relevant content. " +
+      "With the optional folder parameter you can limit the search to a specific folder. " +
+      "Example: folder='Projects/Web' searches only the notes in that folder.",
     parameters: {
       type: 'object',
       properties: {
-        query: { type: 'string', description: 'Arama sorgusu' },
-        topK:  { type: 'number', description: 'Döndürülecek maksimum sonuç sayısı (varsayılan 5)' },
+        query: { type: 'string', description: 'Search query' },
+        topK:  { type: 'number', description: 'Maximum number of results to return (default 5)' },
         folder: {
           type: 'string',
-          description: 'Aramayı bu klasörle sınırla (örn. "Projects/Web"). Boş = tüm vault.',
+          description: 'Limit the search to this folder (e.g. "Projects/Web"). Empty = entire vault.',
         },
       },
       required: ['query'],
@@ -47,8 +47,8 @@ export class SearchVaultTool extends BaseTool {
 
     if (scoped.length === 0) {
       return folder
-        ? `"${folder}" klasöründe indekslenmiş içerik bulunamadı. get_folder_tree veya list_folder kullan.`
-        : 'Vault indeksi boş.';
+        ? `No indexed content found in folder "${folder}". Use get_folder_tree or list_folder.`
+        : 'The vault index is empty.';
     }
 
     let results: Array<VaultChunk & { score: number }>;
@@ -59,11 +59,11 @@ export class SearchVaultTool extends BaseTool {
       results = VectorSearch.tfidfSearch(query, scoped, Number(topK));
     }
 
-    if (results.length === 0) return 'Sonuç bulunamadı.';
+    if (results.length === 0) return 'No results found.';
 
     return results.map((r, i) => {
       const heading = r.headingPath.join(' > ');
-      return `[${i + 1}] ${r.filePath}${heading ? ` > ${heading}` : ''} (skor: ${r.score.toFixed(3)})\n${r.content.slice(0, 300)}...`;
+      return `[${i + 1}] ${r.filePath}${heading ? ` > ${heading}` : ''} (score: ${r.score.toFixed(3)})\n${r.content.slice(0, 300)}...`;
     }).join('\n\n---\n\n');
   }
 }

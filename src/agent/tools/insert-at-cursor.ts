@@ -4,11 +4,11 @@ import { MarkdownView } from 'obsidian';
 export class InsertAtCursorTool extends BaseTool {
   readonly definition: ToolDefinition = {
     name: 'insert_at_cursor',
-    description: 'Aktif editörde imleç konumuna metin ekler.',
+    description: 'Inserts text at the cursor position in the active editor.',
     parameters: {
       type: 'object',
       properties: {
-        text: { type: 'string', description: 'Eklenecek metin' },
+        text: { type: 'string', description: 'Text to insert' },
       },
       required: ['text'],
     },
@@ -17,25 +17,25 @@ export class InsertAtCursorTool extends BaseTool {
   async execute(args: unknown, context: ToolContext): Promise<string> {
     const { text } = args as { text: string };
     const file = context.app.workspace.getActiveFile();
-    if (!file) return 'Hata: Aktif not yok.';
+    if (!file) return 'Error: No active note.';
 
     const perm = await this.checkPermission(file.path, 'write', context);
     if (!perm.allowed) return perm.reason!;
 
     const view = context.app.workspace.getActiveViewOfType(MarkdownView);
-    if (!view?.editor) return 'Hata: Editör aktif değil.';
+    if (!view?.editor) return 'Error: Editor is not active.';
 
     if (this.needsApproval(file.path, 'write', context)) {
       const result = await context.approvalQueue.enqueue({
         toolName: 'insert_at_cursor',
         targetPath: file.path,
-        description: 'İmleç konumuna metin ekleniyor',
+        description: 'Inserting text at cursor position',
         newContent: text,
       });
-      if (!result.approved) return 'Reddedildi.';
+      if (!result.approved) return 'Rejected.';
     }
 
     view.editor.replaceSelection(text);
-    return 'Metin eklendi.';
+    return 'Text inserted.';
   }
 }

@@ -4,12 +4,12 @@ import { BaseTool, type ToolDefinition, type ToolContext } from './base-tool';
 export class WriteNoteTool extends BaseTool {
   readonly definition: ToolDefinition = {
     name: 'write_note',
-    description: 'Bir Obsidian notunun tüm içeriğini yeni içerikle değiştirir. Kullanıcı onayı gerektirir.',
+    description: 'Replaces the entire content of an Obsidian note with new content. Requires user approval.',
     parameters: {
       type: 'object',
       properties: {
-        path: { type: 'string', description: 'Vault\'a göre not yolu' },
-        content: { type: 'string', description: 'Notun yeni içeriği' },
+        path: { type: 'string', description: 'Note path relative to the vault' },
+        content: { type: 'string', description: 'The new content of the note' },
       },
       required: ['path', 'content'],
     },
@@ -21,7 +21,7 @@ export class WriteNoteTool extends BaseTool {
     if (!perm.allowed) return perm.reason!;
 
     const file = context.app.vault.getAbstractFileByPath(path) as TFile | null;
-    if (!file) return `Hata: "${path}" dosyası bulunamadı.`;
+    if (!file) return `Error: file "${path}" not found.`;
 
     const oldContent = await context.app.vault.cachedRead(file);
 
@@ -29,16 +29,16 @@ export class WriteNoteTool extends BaseTool {
       const result = await context.approvalQueue.enqueue({
         toolName: 'write_note',
         targetPath: path,
-        description: 'Not içeriği güncelleniyor',
+        description: 'Updating the note content',
         oldContent,
         newContent: content,
       });
-      if (!result.approved) return 'İşlem kullanıcı tarafından reddedildi.';
+      if (!result.approved) return 'Operation rejected by the user.';
       await context.app.vault.modify(file, result.editedContent ?? content);
     } else {
       await context.app.vault.modify(file, content);
     }
 
-    return `"${path}" başarıyla güncellendi.`;
+    return `"${path}" updated successfully.`;
   }
 }

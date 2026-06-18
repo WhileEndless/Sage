@@ -1,4 +1,4 @@
-// Default skills bootstrapped into ~/.obsidian-llm-assistant/skills/ on first run.
+// Default skills bootstrapped into ~/.sage/skills/ on first run.
 // Each entry → one .md file. Frontmatter parsed by loader; body is the instruction.
 
 export interface DefaultSkill {
@@ -289,7 +289,7 @@ Ne zaman kullan: Kullanıcı dağınık notlardan bir yazı taslağı, sunum yap
 ];
 
 // README written into the skills directory for users.
-export const SKILLS_README = `# LLM Assistant — Beceriler (Skills)
+export const SKILLS_README = `# Sage — Beceriler (Skills)
 
 Bu klasör, asistanın belirli görevler için kullanabileceği yönergeleri içerir.
 Her dosya bir beceridir.

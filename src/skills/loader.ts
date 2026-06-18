@@ -26,7 +26,7 @@ export class SkillLoader {
   constructor(private dir: string) {}
 
   static defaultDir(): string {
-    return path.join(os.homedir(), '.obsidian-llm-assistant', 'skills');
+    return path.join(os.homedir(), '.sage', 'skills');
   }
 
   getDirectory(): string {

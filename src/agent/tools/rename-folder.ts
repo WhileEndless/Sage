@@ -4,12 +4,12 @@ import { BaseTool, type ToolDefinition, type ToolContext } from './base-tool';
 export class RenameFolderTool extends BaseTool {
   readonly definition: ToolDefinition = {
     name: 'rename_folder',
-    description: 'Bir klasörü yeniden adlandırır veya taşır.',
+    description: 'Renames or moves a folder.',
     parameters: {
       type: 'object',
       properties: {
-        path: { type: 'string', description: 'Mevcut klasör yolu' },
-        newPath: { type: 'string', description: 'Yeni klasör yolu' },
+        path: { type: 'string', description: 'Current folder path' },
+        newPath: { type: 'string', description: 'New folder path' },
       },
       required: ['path', 'newPath'],
     },
@@ -21,16 +21,16 @@ export class RenameFolderTool extends BaseTool {
     if (!perm.allowed) return perm.reason!;
 
     const folder = context.app.vault.getAbstractFileByPath(path) as TFolder | null;
-    if (!folder) return `Hata: "${path}" klasörü bulunamadı.`;
+    if (!folder) return `Error: folder "${path}" not found.`;
 
     const result = await context.approvalQueue.enqueue({
       toolName: 'rename_folder',
       targetPath: path,
-      description: `"${path}" → "${newPath}" olarak yeniden adlandırılıyor`,
+      description: `Renaming "${path}" → "${newPath}"`,
     });
-    if (!result.approved) return 'Reddedildi.';
+    if (!result.approved) return 'Rejected.';
 
     await context.app.fileManager.renameFile(folder, newPath);
-    return `"${path}" → "${newPath}" olarak yeniden adlandırıldı.`;
+    return `Renamed "${path}" → "${newPath}".`;
   }
 }

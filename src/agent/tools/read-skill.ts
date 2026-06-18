@@ -4,13 +4,13 @@ export class ReadSkillTool extends BaseTool {
   readonly definition: ToolDefinition = {
     name: 'read_skill',
     description:
-      'Belirli bir becerinin (skill) tam yönergesini döndürür. ' +
-      'list_skills ile uygun beceriyi bulduktan sonra detay için bu aracı kullan. ' +
-      'Çıktıdaki yönergeye harfiyen uy ve yanıtı o formatta üret.',
+      'Returns the full instructions of a specific skill. ' +
+      'After finding the right skill with list_skills, use this tool for the details. ' +
+      'Follow the returned instructions to the letter and produce the response in that format.',
     parameters: {
       type: 'object',
       properties: {
-        name: { type: 'string', description: 'Beceri adı (frontmatter\'daki "name" değeri)' },
+        name: { type: 'string', description: 'Skill name (the "name" value in the frontmatter)' },
       },
       required: ['name'],
     },
@@ -18,16 +18,16 @@ export class ReadSkillTool extends BaseTool {
 
   async execute(args: unknown, context: ToolContext): Promise<string> {
     const { name } = args as { name: string };
-    if (!name) return 'Hata: name parametresi gerekli.';
+    if (!name) return 'Error: the name parameter is required.';
     const skill = await context.skillLoader.read(name);
-    if (!skill) return `"${name}" adlı beceri bulunamadı. list_skills ile geçerli adları gör.`;
+    if (!skill) return `No skill named "${name}" was found. Use list_skills to see valid names.`;
 
     return (
-      `[Beceri: ${skill.name}]\n` +
+      `[Skill: ${skill.name}]\n` +
       `${skill.description}\n` +
-      (skill.tags.length ? `Etiketler: ${skill.tags.join(', ')}\n` : '') +
+      (skill.tags.length ? `Tags: ${skill.tags.join(', ')}\n` : '') +
       `\n---\n${skill.body}\n---\n\n` +
-      `Bu yönergeye uy.`
+      `Follow these instructions.`
     );
   }
 }

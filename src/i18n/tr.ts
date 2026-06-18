@@ -1,5 +1,5 @@
 export const tr: Record<string, string> = {
-  chatPanel: 'LLM Asistan',
+  chatPanel: 'Sage',
   send: 'Gönder',
   stop: 'Durdur',
   newThread: 'Yeni Sohbet',

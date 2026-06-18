@@ -20,6 +20,16 @@ export class ContextBuilder {
     const langInstruction = this.buildLangInstruction(settings.llmLanguage);
     if (langInstruction) parts.push(langInstruction);
 
+    // Document capabilities — explicitly tell the model it CAN read binary docs, so it
+    // doesn't refuse PDFs/DOCX. References the (English) tool names.
+    parts.push(
+      '[Dosya erişimi] read_note ile Markdown, düz metin, PDF ve DOCX dosyalarını okuyabilirsin ' +
+      '(uzun dosyaları offset/limit ile sayfalayarak gez). Açık dosya için get_active_note, dosya ' +
+      'içinde konum/metin bulmak için find_in_note kullan. Bir notun içine gömülü PDF/belge/görsel ' +
+      'varsa read_note çıktısındaki çözülmüş yolu kullanarak doğrudan aç. ' +
+      'Asla "PDF/belge okuyamam" deme — bu araçlarla eriş.',
+    );
+
     if (memory.length > 0) {
       const memLines = memory.slice(0, 20).map(e => `- ${e.content}`);
       parts.push(`\n[Kullanıcı hakkında]\n${memLines.join('\n')}`);
@@ -49,12 +59,20 @@ export class ContextBuilder {
         ? `Üst klasör: "${parentFolder}" — Bu klasörü listelemek: list_folder(path="${parentFolder}") veya get_folder_tree(path="${parentFolder}")`
         : `Üst klasör: Kök — list_folder(path="") veya get_folder_tree(path="")`;
 
+      const ext = activeFile.extension.toLowerCase();
+      const docType = ext === 'pdf' ? 'PDF' : ext === 'docx' ? 'DOCX' : '';
+      const readHint = docType
+        ? `Bu bir ${docType} belgesi. İçeriğini get_active_note veya read_note(path="${activeFile.path}") ile ` +
+          `(uzunsa offset/limit ile sayfalayarak) oku; içinde metin aramak için ` +
+          `find_in_note(path="${activeFile.path}", query="...") kullan.`
+        : `Belirtilmemiş dosya işlemlerinde BU dosyayı kullan; önce get_active_note ile içeriği oku.`;
+
       parts.push(
         `\n[Aktif Not — VARSAYILAN HEDEF]\n` +
-        `Dosya: ${activeFile.path}\n` +
+        `Dosya: ${activeFile.path}${docType ? ` (${docType} belgesi)` : ''}\n` +
         `Son değişiklik: ${mtime}${cursor}\n` +
         parentHint + '\n' +
-        `Belirtilmemiş dosya işlemlerinde BU dosyayı kullan; önce get_active_note ile içeriği oku.`,
+        readHint,
       );
     }
 

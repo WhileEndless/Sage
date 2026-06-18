@@ -43,13 +43,13 @@ export class ToolExecutor {
 
   async execute(name: string, argsJson: string, context: ToolContext): Promise<string> {
     const tool = this.tools.get(name);
-    if (!tool) return `Hata: "${name}" aracı bulunamadı.`;
+    if (!tool) return `Error: tool "${name}" not found.`;
 
     let args: unknown;
     try {
       args = JSON.parse(argsJson);
     } catch {
-      return `Hata: Geçersiz araç argümanları: ${argsJson}`;
+      return `Error: invalid tool arguments: ${argsJson}`;
     }
 
     // Create a vault checkpoint before any mutating operation
@@ -60,7 +60,7 @@ export class ToolExecutor {
     try {
       return await tool.execute(args, context);
     } catch (e) {
-      return `Hata: ${String(e)}`;
+      return `Error: ${String(e)}`;
     }
   }
 }

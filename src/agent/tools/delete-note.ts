@@ -4,11 +4,11 @@ import { BaseTool, type ToolDefinition, type ToolContext } from './base-tool';
 export class DeleteNoteTool extends BaseTool {
   readonly definition: ToolDefinition = {
     name: 'delete_note',
-    description: 'Bir notu çöp kutusuna taşır. Kullanıcı onayı zorunludur.',
+    description: 'Moves a note to the trash. User approval is required.',
     parameters: {
       type: 'object',
       properties: {
-        path: { type: 'string', description: 'Silinecek not yolu' },
+        path: { type: 'string', description: 'Path of the note to delete' },
       },
       required: ['path'],
     },
@@ -20,19 +20,19 @@ export class DeleteNoteTool extends BaseTool {
     if (!perm.allowed) return perm.reason!;
 
     const file = context.app.vault.getAbstractFileByPath(path) as TFile | null;
-    if (!file) return `Hata: "${path}" bulunamadı.`;
+    if (!file) return `Error: "${path}" not found.`;
 
     const oldContent = await context.app.vault.cachedRead(file);
     const result = await context.approvalQueue.enqueue({
       toolName: 'delete_note',
       targetPath: path,
-      description: 'Not siliniyor',
+      description: 'Deleting note',
       oldContent,
       isDangerous: true,
     });
-    if (!result.approved) return 'Silme işlemi reddedildi.';
+    if (!result.approved) return 'Deletion rejected.';
 
     await context.app.vault.trash(file, true);
-    return `"${path}" çöp kutusuna taşındı.`;
+    return `"${path}" moved to trash.`;
   }
 }

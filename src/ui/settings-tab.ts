@@ -59,7 +59,7 @@ export class LLMSettingsTab extends PluginSettingTab {
 
     const dirSetting = new Setting(el)
       .setName('Beceri klasörü')
-      .setDesc('Boş bırakılırsa: ~/.obsidian-llm-assistant/skills');
+      .setDesc('Boş bırakılırsa: ~/.sage/skills');
 
     let dirInput: HTMLInputElement;
     dirSetting.addText(text => {

@@ -46,8 +46,8 @@ export abstract class BaseTool {
     context: ToolContext,
   ): Promise<{ allowed: boolean; reason?: string }> {
     const mode = await context.permissionManager.check(path, operation);
-    if (mode === 'blocked') return { allowed: false, reason: `${path} için ${operation} işlemi engellendi.` };
-    if (mode === 'read-only' && operation !== 'read') return { allowed: false, reason: `${path} salt okunur.` };
+    if (mode === 'blocked') return { allowed: false, reason: `Error: ${operation} is blocked for "${path}".` };
+    if (mode === 'read-only' && operation !== 'read') return { allowed: false, reason: `Error: "${path}" is read-only.` };
     return { allowed: true };
   }
 

@@ -4,21 +4,21 @@ export class ListSkillsTool extends BaseTool {
   readonly definition: ToolDefinition = {
     name: 'list_skills',
     description:
-      'Kullanıcının yüklü becerilerinin (skills) listesini döndürür: ad, açıklama, etiketler. ' +
-      'Bir görev için özel yönerge gerekirse önce bu listeyi gör, ardından read_skill ile detay yükle. ' +
-      'Özellikle: özetleme, çeviri, görev çıkarma, format dönüştürme gibi tekrarlayan işler için.',
+      "Returns the list of the user's installed skills: name, description, tags. " +
+      'If a task needs a specific instruction, check this list first, then load details with read_skill. ' +
+      'Especially for recurring jobs like summarization, translation, task extraction, and format conversion.',
     parameters: { type: 'object', properties: {} },
   };
 
   async execute(_args: unknown, context: ToolContext): Promise<string> {
     const skills = await context.skillLoader.list();
     if (skills.length === 0) {
-      return 'Yüklü beceri yok. Ayarlardan "Varsayılanları Yükle" ile başlayabilirsin.';
+      return 'No skills installed. You can start with "Load Defaults" in the settings.';
     }
     const lines = skills.map(s => {
       const tags = s.tags.length ? ` [${s.tags.join(', ')}]` : '';
       return `- ${s.name}${tags} — ${s.description}`;
     });
-    return `Mevcut beceriler (${skills.length}):\n${lines.join('\n')}\n\nDetay için: read_skill(name="<ad>")`;
+    return `Available skills (${skills.length}):\n${lines.join('\n')}\n\nFor details: read_skill(name="<name>")`;
   }
 }
